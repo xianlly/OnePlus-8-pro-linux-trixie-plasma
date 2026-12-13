@@ -149,6 +149,34 @@ Long-term options: build ModemManager 1.24.2 with the mhi-net patch against
 trixie, or drop the bogus `libc6 (>= 2.42)` dependency from the patched .deb and
 install it properly (the plugin itself links fine against 2.41).
 
+### Attempt: build 1.24.2 for trixie and add the `mhi_net` branch (did not fix it)
+
+Built upstream 1.24.2 on the device (`dpkg-buildpackage` with
+`DEB_BUILD_OPTIONS=nocheck`; the test suite's `test-plugin-generic` needs real
+udev devices and times out). The source already knows `mhi_net` in the generic
+path — `src/mm-broadband-modem-qmi.c` has
+`peek_port_qmi_for_data_mhi()` — but the **qcom-soc plugin variant**
+(`src/plugins/qcom-soc/mm-broadband-modem-qmi-qcom-soc.c`) only handles `ipa` and
+`bam-dmux`, so it rejects the data port before the bearer is created.
+
+A one-function patch adding the `mhi_net` branch (and a variant that skips the
+endpoint fill) gets the plugin past the driver check, and the modem reports
+`ports: mhi_hwip0 (net), mhi_swip0 (ignored), qrtr3 (qmi)`, but every WDS call
+still fails:
+
+```
+[modem0/bearer1] couldn't start IPv4 network: QMI protocol error (70): 'InvalidOperation'
+[modem0/bearer1] couldn't start IPv6 network: QMI protocol error (70): 'InvalidOperation'
+```
+
+`mmcli -m 0 --simple-connect="apn=ctnet,ip-type=ipv4"` fails the same way, with
+and without the APN credentials, so it is not the profile. The port's patch
+therefore does more than the plugin branch — most likely the QMI data endpoint /
+WDS bind sequence for `mhi_net`. Next step: take the Mobian OnePlus 8 Pro port's
+`mobile-broadband/ModemManager` patch series (the one that produced the working
+`1.24.2-2` used on forky) and apply it to the trixie source rather than
+re-deriving it.
+
 ## What the trixie image still needs
 
 1. **Sensors.** `iio-sensor-proxy` 3.7 restart-loops because `hexagonrpcd` cannot
