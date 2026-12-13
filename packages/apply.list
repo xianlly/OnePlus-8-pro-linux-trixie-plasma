@@ -43,5 +43,6 @@ rfkill
 # --- tools used by the fixes ------------------------------------------------
 busctl            # systemd, for the fprintd checks
 strace            # only needed when debugging the sensor DSP
+v4l-utils         # v4l2-ctl, for the camera VCM/exposure controls
 zstd
 python3

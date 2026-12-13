@@ -35,7 +35,7 @@ port — that work is the foundation this builds on (see [Credits](#credits)).
 | **SMS (over IMS)** | ✅ | `mmcli -s 0 --send` → `successfully sent the SMS` |
 | **Calls (VoLTE)** | ✅ | `dialing → ringing-out → active → terminated`; needs `81voltd` |
 | WWAN on/off in the UI | ⚠️ | no rfkill device for the modem; toggle is unreliable |
-| Cameras | ❌ | not ported (libcamera) |
+| Cameras | ⚠️ | they open, but colours are uncalibrated and autofocus never moves the lens — see [CAMERA](docs/CAMERA.md) |
 
 Hardware detail and the raw measurements: [`docs/STATUS.md`](docs/STATUS.md).
 
@@ -128,7 +128,11 @@ Mobian/Nura device support and needed only configuration, not fixes.
   `battery is charging, not suspending` and returns `EBUSY`. By design.
 - **WWAN toggle.** There is no rfkill device for the modem, so
   NetworkManager/Phosh's radio switch does not control it.
-- Cameras are not ported.
+- Cameras open but are not usable yet: `imx689.yaml` tuning data does not exist
+  (so the soft ISP runs `uncalibrated.yaml` — no CCM, no calibrated AWB) and no
+  AF algorithm drives the VCM, so the lens never moves. There is also a short
+  audible click at boot from the camera modules being probed. All three are
+  recorded with evidence and fix paths in [`docs/CAMERA.md`](docs/CAMERA.md).
 
 ## Credits
 
@@ -194,7 +198,7 @@ Debian forky/sid + Phosh 移植**，使用主线 postmarketOS 内核。
 | **短信（over IMS）** | ✅ | `mmcli -s 0 --send` → `successfully sent the SMS` |
 | **通话（VoLTE）** | ✅ | `dialing → ringing-out → active → terminated`，需要 `81voltd` |
 | UI 里的 WWAN 开关 | ⚠️ | 调制解调器没有 rfkill 设备，开关不可靠 |
-| 摄像头 | ❌ | 未移植（libcamera） |
+| 摄像头 | ⚠️ | 能打开，但色彩未标定、对焦不动镜片 —— 见 [CAMERA](docs/CAMERA.md) |
 
 > **关于"四个传感器"**：上游 Nura 移植与早期的 Mobian 移植只暴露加速度计和距离感应，
 > 因为 `iio-sensor-proxy` **3.7 不认识 `ssc-light` / `ssc-compass` 这两个类型**。
@@ -261,7 +265,10 @@ sudo ./apply/90-verify.sh            # 验收自检
   并返回 `EBUSY`，这是驱动设计。
 - **WWAN 开关不可靠**：调制解调器没有 rfkill 设备，NetworkManager/Phosh 的
   射频开关控制不到它。
-- 摄像头未移植。
+- 摄像头能打开但还不能用：缺 `imx689.yaml` tuning（软 ISP 退回 `uncalibrated.yaml`，
+  没有色彩校正矩阵、没有标定白平衡），也没有对焦算法驱动 VCM，镜片始终不动；
+  另外开机会有一声对焦模组的物理异响。三项的证据与修复路径都记在
+  [`docs/CAMERA.md`](docs/CAMERA.md)。
 
 ## 致谢
 

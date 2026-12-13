@@ -27,7 +27,7 @@ Values marked as examples are from that device; MAC/IP/serial are anonymised.
 | SMS | ✅ | `mmcli -s 0 --send` → `successfully sent the SMS` (needs `81voltd`) |
 | Calls / VoLTE | ✅ | `dialling → ringing-out → active → terminated` to 10086; audio path `q6voiced` + `sdx55-callaudio` |
 | WWAN toggle | ⚠️ | no rfkill device for the modem |
-| Cameras | ❌ | libcamera not ported |
+| Cameras | ⚠️ | opens and streams through libcamera, but colours are uncalibrated (`imx689.yaml` missing → `uncalibrated.yaml`) and nothing drives the VCM (`focus_absolute` stays at 0). See [CAMERA](CAMERA.md) |
 
 ## Numbers worth remembering
 
