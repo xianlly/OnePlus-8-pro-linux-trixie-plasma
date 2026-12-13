@@ -1,0 +1,61 @@
+#!/bin/sh
+# Stage 15: base configuration of the new root — mirror, apt tuning, hostname,
+# locale skeleton. Keeps the image usable with `chroot` for the next stages.
+set -eu
+. "$(dirname "$0")/lib.sh"
+
+need_root
+[ -d "$ROOT/etc" ] || die "no rootfs at $ROOT"
+
+MIRROR_HOST=${MIRROR_HOST:-mirrors.ustc.edu.cn}
+MIRROR=${MIRROR:-https://${MIRROR_HOST}/debian/}
+
+say "apt sources: $MIRROR"
+cat > "$ROOT/etc/apt/sources.list" <<EOF
+deb ${MIRROR} forky main contrib non-free-firmware
+deb ${MIRROR} forky-updates main contrib non-free-firmware
+deb ${MIRROR} forky-backports main contrib non-free-firmware
+# security: testing is covered by the main suite until forky gets its own
+EOF
+cat "$ROOT/etc/apt/sources.list"
+
+say "apt tuning (IPv4 only, parallel-ish fetching, no translation downloads)"
+mkdir -p "$ROOT/etc/apt/apt.conf.d"
+cat > "$ROOT/etc/apt/apt.conf.d/99-build-tuning" <<'EOF'
+// The mobile network's IPv6 path stalls; force IPv4 for reliability.
+Acquire::ForceIPv4 "true";
+Acquire::http::Pipeline-Depth "10";
+Acquire::http::No-Cache "true";
+Acquire::Languages "none";
+Acquire::Retries "5";
+APT::Install-Recommends "true";
+APT::Install-Suggests "false";
+EOF
+cat "$ROOT/etc/apt/apt.conf.d/99-build-tuning"
+
+say "hostname / locale skeleton"
+echo oneplus8pro > "$ROOT/etc/hostname"
+printf '127.0.0.1\tlocalhost\n127.0.1.1\toneplus8pro\n' > "$ROOT/etc/hosts"
+cat > "$ROOT/etc/locale.gen" <<'EOF'
+en_US.UTF-8 UTF-8
+zh_CN.UTF-8 UTF-8
+EOF
+cat > "$ROOT/etc/locale.conf" <<'EOF'
+LANG=zh_CN.UTF-8
+LANGUAGE=zh_CN:zh
+EOF
+cat "$ROOT/etc/locale.gen" "$ROOT/etc/locale.conf"
+
+say "fstab uses the filesystem UUID that the boot image already points at"
+# The new tree is swapped in on the SAME filesystem, so the UUID does not change.
+UUID=$(findmnt -no UUID / 2>/dev/null || true)
+[ -n "$UUID" ] || UUID=53435945-dd1f-442b-aa82-a0991c92c96f
+cat > "$ROOT/etc/fstab" <<EOF
+UUID=${UUID}  /  ext4  errors=remount-ro  0 1
+EOF
+cat "$ROOT/etc/fstab"
+
+say "verify: apt update inside the chroot"
+chroot_run "$ROOT" apt-get update 2>&1 | tail -6
+
+say "done"
