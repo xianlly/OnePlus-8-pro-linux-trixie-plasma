@@ -8,7 +8,12 @@ need_root
 [ -d "$ROOT/etc" ] || die "no rootfs at $ROOT"
 
 MIRROR_HOST=${MIRROR_HOST:-mirrors.ustc.edu.cn}
-MIRROR=${MIRROR:-https://${MIRROR_HOST}/debian/}
+# http, not https, on purpose: this image can boot before its clock is valid
+# (measured 1970-01-03 on the first hardware boot, with no NTP service), and
+# every TLS connection then fails with "certificate is not yet valid or the
+# system clock is incorrect" — apt cannot install anything at all. Debian
+# archives are signature-verified, so http costs nothing in integrity.
+MIRROR=${MIRROR:-http://${MIRROR_HOST}/debian/}
 SUITE=${SUITE:-forky}
 
 say "apt sources: $MIRROR ($SUITE)"

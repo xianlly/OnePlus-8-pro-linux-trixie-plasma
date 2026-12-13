@@ -10,7 +10,7 @@ say "enable"
 for unit in greetd.service bluetooth.service 81voltd.service \
             hexagonrpcd-sdsp.service iio-sensor-proxy.service \
             qsee-supplicant.service NetworkManager.service ModemManager.service \
-            ssh.service modem-wakeup-off.service \
+            ssh.service modem-wakeup-off.service systemd-timesyncd.service \
             mobile-shell-restart.timer; do
     chroot_run "$ROOT" systemctl enable "$unit" 2>&1 | grep -E 'Created symlink|Failed|No such' | sed 's/^/  /' || true
 done

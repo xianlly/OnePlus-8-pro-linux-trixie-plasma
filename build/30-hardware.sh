@@ -29,7 +29,8 @@ say "runtime packages (recommends ON — do not add --no-install-recommends here
 chroot_run "$ROOT" apt-get install -y \
     modemmanager network-manager bluetooth bluez \
     pipewire pipewire-pulse wireplumber \
-    iio-sensor-proxy alsa-ucm-conf alsa-utils 2>&1 | tail -5
+    iio-sensor-proxy alsa-ucm-conf alsa-utils \
+    systemd-timesyncd 2>&1 | tail -5
 
 say "fastrpc user/group"
 chroot_run "$ROOT" getent group fastrpc >/dev/null || chroot_run "$ROOT" groupadd -r fastrpc
