@@ -79,6 +79,14 @@ done
 for f in /lib/ld-musl-aarch64.so.1 /lib/libc.musl-aarch64.so.1 /lib/libhexagonrpc.so.0.5; do
     [ -e "$f" ] && cp -a "$f" "$ROOT/lib/"
 done
+# The support package's drop-in writable-registry.conf overrides ExecStart to
+# /usr/libexec/hexagonrpc/hexagonrpcd — the path Debian's hexagonrpcd package
+# uses. This image ships the 0.5.0 version stub (owns no files) plus the musl
+# binary at /usr/bin/hexagonrpcd, so without this link the unit dies with
+# 203/EXEC and restarts forever (measured: 112 restarts, no sensors at all).
+mkdir -p "$ROOT/usr/libexec/hexagonrpc"
+ln -sf /usr/bin/hexagonrpcd "$ROOT/usr/libexec/hexagonrpc/hexagonrpcd"
+echo "  linked /usr/libexec/hexagonrpc/hexagonrpcd -> /usr/bin/hexagonrpcd"
 [ -d /usr/local/nura ] || die "host has no /usr/local/nura — stage 35 cannot build the fingerprint runtime"
 
 say "overlay files/ LAST so the validated configuration wins"

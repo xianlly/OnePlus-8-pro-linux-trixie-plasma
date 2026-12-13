@@ -21,7 +21,7 @@ for p in /usr/local/bin/fprintd-daemon \
          /usr/share/dbus-1/system-services/net.reactivated.Fprint.service \
          /etc/ssh/ssh_host_ed25519_key \
          /etc/greetd/config.toml \
-         /usr/share/wayland-sessions/plasma.desktop; do
+         /usr/share/wayland-sessions/plasma-mobile.desktop; do
     if [ -e "$ROOT$p" ]; then
         printf '  ok       %s\n' "$p"
     else
