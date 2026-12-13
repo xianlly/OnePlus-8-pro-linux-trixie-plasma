@@ -1,0 +1,10 @@
+#!/bin/sh
+# Minimal replacement for the missing Nura fprintd-delete CLI.
+U="${1:-$(id -un)}"; shift 2>/dev/null || true
+D=/net/reactivated/Fprint/Device/0
+busctl --system call net.reactivated.Fprint "$D" net.reactivated.Fprint.Device Claim s "$U" >/dev/null 2>&1
+for f in "$@"; do
+  busctl --system call net.reactivated.Fprint "$D" \
+    net.reactivated.Fprint.Device DeleteEnrolledFingers s "$f" 2>&1 && echo "deleted $f"
+done
+busctl --system call net.reactivated.Fprint "$D" net.reactivated.Fprint.Device Release >/dev/null 2>&1

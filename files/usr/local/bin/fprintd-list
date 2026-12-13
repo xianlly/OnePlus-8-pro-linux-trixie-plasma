@@ -1,0 +1,10 @@
+#!/bin/sh
+# Minimal replacement for the missing Nura fprintd-list CLI (busctl based).
+U="${1:-$(id -un)}"
+busctl --system call net.reactivated.Fprint /net/reactivated/Fprint/Manager \
+  net.reactivated.Fprint.Manager GetDevices >/dev/null 2>&1 || {
+  echo "fprintd is not running" >&2; exit 1; }
+echo "user $U:"
+busctl --system call net.reactivated.Fprint /net/reactivated/Fprint/Device/0 \
+  net.reactivated.Fprint.Device ListEnrolledFingers s "$U" 2>&1 |
+  sed -e 's/^as [0-9]* //' -e 's/^ *//' | tr ' ' '\n' | sed '/^$/d'

@@ -1,0 +1,10 @@
+[Unit]
+Description=SDX55 voice call audio path
+After=ModemManager.service sound.target
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/bin/sdx55-callaudio
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

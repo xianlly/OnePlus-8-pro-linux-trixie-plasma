@@ -1,0 +1,193 @@
+=== kernel ===
+Linux mobian 7.2.0 #114-postmarketos-qcom-sm8250 SMP PREEMPT Sun Nov 29 22:04:18 UT aarch64 GNU/Linux
+=== cmdline ===
+quiet clk_ignore_unused pd_ignore_unused cma=256M root=UUID=53435945-dd1f-442b-aa82-a0991c92c96f rootfstype=ext4 rw rootwait console=tty0 firmware_class.path=/lib/firmware/postmarketos lk_version=V1.0 androidboot.startupmode=dc_charger androidboot.mode=normal printk.disable_uart=1 phx_rus_conf.main_on=1 phx_rus_conf.recovery_method=2 phx_rus_conf.kernel_time=240 phx_rus_conf.android_time=250 smooth_soc_switch=0 simcardnum.doublesim=1 androidboot.opt_sim_count=2 androidboot.prjname=19811 esim.status=0 androidboot.verifiedbootstate=orange androidboot.keymaster=1 androidboot.vbmeta.device=PARTUUID=9c9d7aa4-1115-1420-719d-ccf3cbdc5916 androidboot.vbmeta.avb_version=1.0 androidboot.vbmeta.device_state=unlocked androidboot.vbmeta.hash_alg=sha256 androidboot.vbmeta.size=17984 androidboot.vbmeta.digest=2e898cb233f33d02822cafe46184785e93f1854981c728d78482a89db93e9cb7 androidboot.vbmeta.invalidate_on_error=yes androidboot.veritymode=enforcing androidboot.bootdevice=1d84000.ufshc androidboot.fstab_suffix=default androidboot.boot_devices=soc/1d84000.ufshc androidboot.serialno=XXXXXXXX androidboot.baseband=mdm msm_drm.dsi_display0=qcom,mdss_dsi_oppo19811_samsung_1440_3168_dsc_cmd: androidboot.panel_err=0 androidboot.dtb_idx=-1347440721 androidboot.mode=normal androidboot.recoveryreason=000 androidboot.project_codename=instantnoodle androidboot.hw_version=15 androidboot.rf_version=11 androidboot.prj_version=19811 androidboot.platform_id=356 androidboot.platform_name=SM8250 androidboot.startupmode=dc_charger androidboot.enable_dm_verity=1 androidboot.at_location=factory androidboot.power_cut_test=0 androidboot.secboot=enabled androidboot.battery.absent=false androidboot.rpmb_enable=true androidboot.type=nonrelease androidboot.prmec=true androidboot.opcarrier=none androidboot.oplus.brand=OnePlus androidboot.cust=0
+=== os-release ===
+PRETTY_NAME="Debian GNU/Linux forky/sid"
+NAME="Debian GNU/Linux"
+VERSION_CODENAME=forky
+ID=debian
+HOME_URL="https://www.debian.org/"
+SUPPORT_URL="https://www.debian.org/support"
+BUG_REPORT_URL="https://bugs.debian.org/"
+=== enabled units ===
+tpm-udev.path                      enabled enabled
+accounts-daemon.service            enabled enabled
+avahi-daemon.service               enabled enabled
+bluetooth.service                  enabled enabled
+bootmac-bluetooth.service          enabled enabled
+console-setup.service              enabled enabled
+droid-juicer.service               enabled enabled
+dsp-firmware.service               enabled enabled
+e2scrub_reap.service               enabled enabled
+greetd.service                     enabled enabled
+grow-rootfs.service                enabled enabled
+hexagonrpcd-sdsp.service           enabled enabled
+iio-sensor-proxy.service           enabled enabled
+keyboard-setup.service             enabled enabled
+lm-sensors.service                 enabled enabled
+mobile-usb-gadget.service          enabled enabled
+mobile-usb-network-setup.service   enabled enabled
+modem-wakeup-off.service           enabled enabled
+ModemManager.service               enabled enabled
+NetworkManager-dispatcher.service  enabled enabled
+NetworkManager-wait-online.service enabled enabled
+NetworkManager.service             enabled enabled
+ois-gyro.service                   enabled enabled
+oneplus-ota-fetch.service          enabled enabled
+pd-mapper.service                  enabled enabled
+power-profiles-daemon.service      enabled enabled
+q6voiced.service                   enabled enabled
+qbootctl.service                   enabled enabled
+qrtr-ns.service                    enabled enabled
+qsee-supplicant.service            enabled enabled
+rmtfs.service                      enabled enabled
+sdx55-callaudio.service            enabled enabled
+sdx55-firmware.service             enabled enabled
+sdx55-gnss-sleep.service           enabled enabled
+sdx55-gnss.service                 enabled enabled
+sdx55-rfsd.service                 enabled enabled
+sdx55-sim.service                  enabled enabled
+slpi-guard.service                 enabled enabled
+ssh.service                        enabled enabled
+sshd-keygen.service                enabled enabled
+systemd-oomd.service               enabled enabled
+systemd-pstore.service             enabled enabled
+systemd-resolved.service           enabled enabled
+systemd-timesyncd.service          enabled enabled
+udisks2.service                    enabled enabled
+vnstat.service                     enabled enabled
+wpa_supplicant.service             enabled enabled
+avahi-daemon.socket                enabled enabled
+polkit-agent-helper.socket         enabled enabled
+systemd-oomd.socket                enabled enabled
+systemd-resolved-monitor.socket    enabled enabled
+systemd-resolved-varlink.socket    enabled enabled
+systemd-userdbd.socket             enabled enabled
+remote-fs.target                   enabled enabled
+apt-daily-upgrade.timer            enabled enabled
+apt-daily.timer                    enabled enabled
+dpkg-db-backup.timer               enabled enabled
+e2scrub_all.timer                  enabled enabled
+fstrim.timer                       enabled enabled
+fwupd-refresh.timer                enabled enabled
+man-db.timer                       enabled enabled
+=== failed units ===
+=== modules (loaded) ===
+Module                  Size  Used by
+rmnet                  36864  0
+mhi_net                12288  0
+algif_hash             16384  1
+algif_skcipher         12288  1
+af_alg                 28672  6 algif_hash,algif_skcipher
+mhi_wwan_ctrl          16384  0
+wwan                   28672  1 mhi_wwan_ctrl
+gnss                   16384  1 wwan
+bnep                   32768  2
+qrtr_mhi               16384  0
+usb_f_ecm              28672  2
+u_ether                36864  1 usb_f_ecm
+libcomposite           98304  11 u_ether,usb_f_ecm
+binfmt_misc            24576  1
+venus_enc              32768  0
+venus_dec              36864  0
+videobuf2_dma_contig    24576  2 venus_dec,venus_enc
+snd_soc_sm8250         12288  4
+ath11k_pci             32768  0
+q6voice_dai            20480  1
+ath11k                487424  1 ath11k_pci
+snd_soc_qcom_sdw       12288  1 snd_soc_sm8250
+q6voice                16384  1 q6voice_dai
+snd_soc_qcom_offload_utils    12288  1 snd_soc_sm8250
+mac80211             1269760  1 ath11k
+q6usb                  12288  1
+snd_soc_qcom_common    12288  1 snd_soc_sm8250
+soc_usb                16384  2 snd_soc_qcom_offload_utils,q6usb
+venus_core            176128  2 venus_dec,venus_enc
+nxp_nci_i2c            16384  0
+snd_usb_audio         512000  1 soc_usb
+qcom_camss            679936  29
+nxp_nci                12288  1 nxp_nci_i2c
+hci_uart              118784  0
+cfg80211             1290240  2 ath11k,mac80211
+nci                    86016  2 nxp_nci,nxp_nci_i2c
+v4l2_mem2mem           49152  3 venus_dec,venus_core,venus_enc
+snd_ump                32768  1 snd_usb_audio
+btqca                  24576  1 hci_uart
+videobuf2_v4l2         32768  4 qcom_camss,venus_dec,venus_enc,v4l2_mem2mem
+imx471                 24576  3
+nfc                   139264  2 nci,nxp_nci
+videobuf2_dma_sg       20480  1 qcom_camss
+q6cvs                  12288  0
+q6mvm                  16384  2 q6voice,q6voice_dai
+btbcm                  24576  1 hci_uart
+q6cvp                  20480  1 q6voice
+snd_hwdep              24576  1 snd_usb_audio
+mhi_sahara             24576  0
+libarc4                12288  1 mac80211
+q6voice_common         20480  4 q6cvp,q6voice,q6mvm,q6cvs
+snd_usbmidi_lib        49152  1 snd_usb_audio
+mhi_satellite          32768  0
+ledtrig_pattern        16384  0
+bluetooth             868352  29 btqca,hci_uart,btbcm,bnep
+snd_rawmidi            45056  2 snd_usbmidi_lib,snd_ump
+lc898217xc             12288  2
+s5k3m5                 28672  3
+qcom_spmi_temp_alarm    20480  0
+=== /lib/modules ===
+7.2.0
+7.2.0-instantnoodlep
+=== firmware dir ===
+adsp.mbn
+postmarketos
+qcom
+slpi.mbn
+=== qcom tree ===
+/usr/share/qcom
+/usr/share/qcom/sm8250
+/usr/share/qcom/sm8250/OnePlus
+/usr/share/qcom/sm8250/OnePlus/instantnoodlep
+/usr/share/qcom/sm8250/OnePlus/instantnoodlep/sensors
+/usr/share/qcom/sm8250/OnePlus/instantnoodlep/dsp
+=== qcom file count ===
+716
+=== key versions ===
+fprintd 
+gnome-control-center 1:51.1-2
+hexagonrpcd 0.5.0
+iio-sensor-proxy 3.9-1
+libssc2 0.4.4-2.1
+modemmanager 1.24.2-2
+phoc 0.59.0-1
+phosh 0.59.0-1+b1
+phosh-mobile-settings 0.59.0-1
+pipewire 1.6.12-1
+wireplumber 0.5.19-1
+=== sensor stack binaries ===
+84760bb261377334580dc77a7ce6b2b3  /usr/bin/hexagonrpcd
+e780c62d12a8256e3894bb6bb816e895  /usr/lib/libhexagonrpc.so.0.5
+b519eaeac5f14a68d9b722b640ec6720  /usr/lib/ld-musl-aarch64.so.1
+ba9ad043dcd8477ca57d437cb683a963  /usr/libexec/iio-sensor-proxy
+13M	/usr/local/lib/musl
+4.7M	/usr/share/qcom
+2.5M	/var/lib/hexagonrpcd
+=== qsee / sdx55 units ===
+bootmac-bluetooth.service                    enabled         enabled
+dbus-org.freedesktop.ModemManager1.service   alias           -
+fprintd.service                              disabled        enabled
+hexagonrpcd-sdsp.service                     enabled         enabled
+iio-sensor-proxy.service                     enabled         enabled
+modem-wakeup-off.service                     enabled         enabled
+ModemManager.service                         enabled         enabled
+qcom-modem-setup.service                     disabled        enabled
+qsee-app-loader@.service                     indirect        enabled
+qsee-supplicant.service                      enabled         enabled
+rtc-keep-clock.service                       static          -
+sdx55-callaudio.service                      enabled         enabled
+sdx55-firmware.service                       enabled         enabled
+sdx55-gnss-sleep.service                     enabled         enabled
+sdx55-gnss.service                           enabled         enabled
+sdx55-rfsd.service                           enabled         enabled
+sdx55-sim.service                            enabled         enabled
+tqftpserv-populate-readwrite.service         masked          enabled
+tqftpserv.service                            disabled        enabled

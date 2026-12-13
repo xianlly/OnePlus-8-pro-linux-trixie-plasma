@@ -1,0 +1,10 @@
+[Unit]
+Description=Grow the root file system to the partition size
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'resize2fs "$(findmnt -no SOURCE /)"'
+
+[Install]
+WantedBy=multi-user.target

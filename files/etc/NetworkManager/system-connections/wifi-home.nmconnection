@@ -1,0 +1,29 @@
+# TEMPLATE — replace SSID/psk with your own network before use.
+#   nmcli device wifi connect "<SSID>" password "<PASSWORD>"
+# or edit this file (as root, mode 0600) and `systemctl reload NetworkManager`.
+#
+# The committed copy intentionally carries no credentials.
+[connection]
+id=<YOUR_SSID>
+uuid=e9db2691-d3a3-40d7-a55e-4f801d7d3231
+type=wifi
+interface-name=wlp1s0
+autoconnect=true
+
+[wifi]
+mode=infrastructure
+ssid=<YOUR_SSID>
+
+[wifi-security]
+auth-alg=open
+key-mgmt=wpa-psk
+psk=<YOUR_WIFI_PASSWORD>
+
+[ipv4]
+method=auto
+
+[ipv6]
+addr-gen-mode=default
+method=auto
+
+[proxy]

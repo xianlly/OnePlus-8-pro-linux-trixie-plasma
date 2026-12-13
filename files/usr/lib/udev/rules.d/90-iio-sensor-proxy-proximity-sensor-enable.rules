@@ -1,0 +1,6 @@
+# Proximity was disabled upstream, so this re-enables it.
+# Light and compass are provided by the same SSC daemon.
+ACTION=="remove", GOTO="iio_sensor_proxy_end"
+SUBSYSTEM=="misc", KERNEL=="fastrpc-adsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel ssc-proximity ssc-light ssc-compass"
+SUBSYSTEM=="misc", KERNEL=="fastrpc-sdsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel ssc-proximity ssc-light ssc-compass"
+LABEL="iio_sensor_proxy_end"

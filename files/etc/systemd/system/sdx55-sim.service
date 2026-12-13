@@ -1,0 +1,11 @@
+[Unit]
+Description=SDX55 SIM activation
+After=sdx55-rfsd.service
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/bin/sdx55-sim
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

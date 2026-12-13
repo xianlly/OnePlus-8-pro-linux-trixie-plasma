@@ -1,0 +1,14 @@
+﻿# large vendor material that must never be committed
+*.tar.zst
+*.img
+*.simg
+*.mbn
+*.bin
+vendor/*.deb
+vendor/**/*.tar.*
+meta/*.tsv.bak
+
+# editor / OS noise
+.DS_Store
+Thumbs.db
+*.swp

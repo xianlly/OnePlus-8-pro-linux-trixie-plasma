@@ -1,0 +1,6 @@
+#!/bin/sh
+# Wait for the kernel to finish setting the system clock from the RTC.
+sleep 1
+saved=$(stat -c %Y /var/lib/systemd/timesync/clock) || exit 0
+[ "$saved" -gt "$(date +%s)" ] && date -s "@$saved" >/dev/null
+exit 0

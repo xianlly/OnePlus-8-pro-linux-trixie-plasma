@@ -1,0 +1,10 @@
+[Unit]
+Description=SDX55 remote file system (TFTP over QRTR, instance 3)
+Before=ModemManager.service
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/bin/sdx55-rfsd 3
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

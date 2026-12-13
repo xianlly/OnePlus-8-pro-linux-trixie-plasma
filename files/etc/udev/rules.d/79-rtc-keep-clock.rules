@@ -1,0 +1,1 @@
+SUBSYSTEM=="rtc", ACTION=="add", RUN+="/usr/bin/systemctl --no-block start rtc-keep-clock.service"

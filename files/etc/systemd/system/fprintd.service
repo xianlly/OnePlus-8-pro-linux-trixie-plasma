@@ -1,0 +1,14 @@
+[Unit]
+Description=Nura fingerprint daemon
+After=dbus.service qsee-supplicant.service qsee-app-loader@gfp9608.service
+
+[Service]
+Type=dbus
+BusName=net.reactivated.Fprint
+Environment=LD_LIBRARY_PATH=/usr/local/nura/lib
+ExecStart=/usr/local/bin/fprintd-daemon
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

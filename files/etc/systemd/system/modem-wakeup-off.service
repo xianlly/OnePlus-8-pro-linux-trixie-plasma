@@ -1,0 +1,11 @@
+[Unit]
+Description=Keep SDX55 PCIe/MHI from aborting s2idle
+Before=sleep.target
+After=mhi_pci_generic 2>/dev/null
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/modem-wakeup-off.sh
+
+[Install]
+WantedBy=multi-user.target sleep.target

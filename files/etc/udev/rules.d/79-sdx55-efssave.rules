@@ -1,0 +1,3 @@
+# The modem syncs its EFS through Sahara memory debug; the kernel hands each
+# sync over as a devcoredump. Without an answer the modem resets itself.
+SUBSYSTEM=="devcoredump", ACTION=="add", RUN+="/usr/bin/python3 /usr/local/bin/sdx55-efssave %k"

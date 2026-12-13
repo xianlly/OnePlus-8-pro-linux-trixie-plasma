@@ -1,0 +1,41 @@
+# Packages the apply/ layer expects.
+# Install with:  sudo apt-get install -y $(grep -v '^#' packages/apply.list)
+
+# --- sensor stack -----------------------------------------------------------
+# 3.9 is required: 3.7 only knows ssc-accel / ssc-proximity, so ambient light
+# and compass stay invisible.
+iio-sensor-proxy
+libssc2
+# hexagonrpcd comes from the Nura/Mobian sensor packaging (see vendor/README.md),
+# not from Debian, because the Debian package does not carry the SDSP setup this
+# phone needs.
+# hexagonrpcd
+
+# --- fingerprint ------------------------------------------------------------
+fprintd
+libpam-fprintd
+
+# --- desktop ----------------------------------------------------------------
+phosh
+phosh-mobile-settings
+phoc
+greetd
+gnome-control-center
+gnome-session
+pipewire
+pipewire-pulse
+wireplumber
+network-manager
+
+# --- modem / mobile data ----------------------------------------------------
+modemmanager
+libqmi-utils
+libqrtr-glib0
+qbootctl
+rfkill
+
+# --- tools used by the fixes ------------------------------------------------
+busctl            # systemd, for the fprintd checks
+strace            # only needed when debugging the sensor DSP
+zstd
+python3
