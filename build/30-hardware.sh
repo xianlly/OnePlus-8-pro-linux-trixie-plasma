@@ -107,6 +107,27 @@ if ! chroot_run "$ROOT" ldd /usr/libexec/iio-sensor-proxy 2>/dev/null | grep -q 
         || die "copied iio-sensor-proxy still does not link libssc"
     echo "  sensor proxy now links libssc"
 fi
+
+# ModemManager: the modem's data port is mhi_hwip0 driven by mhi_net, and only
+# the Nura-patched ModemManager knows that driver name. trixie has 1.24.0 (no
+# mhi_net) and the patched 1.24.2-2 deb cannot be installed there: it Depends
+# libc6 (>= 2.42) while trixie ships glibc 2.41, so apt refuses and a plain
+# "|| warn" would silently ship an image whose mobile data cannot work:
+#   failed to connect modem: Unsupported QMI kernel driver ... : mhi_net
+# The plugin itself links fine against 2.41, so carry the host's copy.
+MMPLUG=/usr/lib/aarch64-linux-gnu/ModemManager/libmm-plugin-qcom-soc.so
+if [ -f "$ROOT$MMPLUG" ] && ! chroot_run "$ROOT" grep -qa mhi_net "$MMPLUG" 2>/dev/null; then
+    if [ -f "$MMPLUG" ]; then
+        say "ModemManager without mhi_net -> carrying the host's qcom-soc plugin"
+        [ -f "$MMPLUG.orig" ] || cp -a "$ROOT$MMPLUG" "$ROOT$MMPLUG.dist" 2>/dev/null || true
+        cp -a "$MMPLUG" "$ROOT$MMPLUG"
+        chroot_run "$ROOT" grep -qa mhi_net "$MMPLUG" \
+            || die "host's qcom-soc plugin does not know mhi_net either"
+        echo "  qcom-soc plugin now knows mhi_net"
+    else
+        warn "root's ModemManager has no mhi_net and the host has no patched plugin"
+    fi
+fi
 [ -d /usr/local/nura ] || die "host has no /usr/local/nura — stage 35 cannot build the fingerprint runtime"
 
 say "overlay files/ LAST so the validated configuration wins"
