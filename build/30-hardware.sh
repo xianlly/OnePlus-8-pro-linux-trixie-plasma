@@ -84,6 +84,35 @@ say "overlay files/ LAST so the validated configuration wins"
 tar -C "$REPO/files" -cpf - --exclude=./etc/apt --exclude=./etc/locale.conf . \
     2>/dev/null | tar -C "$ROOT" -xpf - 2>/dev/null
 
+say "normalize modes"
+# The repository is authored on Windows, where there is no executable bit and
+# tar through a drvfs mount delivers 0777 for everything. Without this, systemd
+# reports "Configuration file … is marked executable / world-writable" for every
+# unit and any user could edit a root service. /etc/ssh, /etc/shadow and
+# NetworkManager credentials are deliberately NOT touched here.
+for rel in etc/systemd/system etc/udev/rules.d etc/modprobe.d etc/default etc/kernel \
+           etc/wireplumber etc/xdg etc/systemd/resolved.conf.d etc/NetworkManager/conf.d \
+           usr/lib/systemd/system usr/lib/udev/rules.d usr/share/dbus-1; do
+    [ -d "$ROOT/$rel" ] || continue
+    find "$ROOT/$rel" -type d -exec chmod 755 {} +
+    find "$ROOT/$rel" -type f -exec chmod 644 {} +
+done
+for rel in usr/local/bin usr/local/sbin usr/libexec/tqftpserv; do
+    [ -d "$ROOT/$rel" ] || continue
+    find "$ROOT/$rel" -type d -exec chmod 755 {} +
+    find "$ROOT/$rel" -type f -exec chmod 755 {} +
+done
+if [ -d "$ROOT/etc/kernel/postinst.d" ]; then
+    find "$ROOT/etc/kernel/postinst.d" "$ROOT/etc/kernel/postrm.d" -type f -exec chmod 755 {} + 2>/dev/null || true
+fi
+# Wi-Fi credentials must never be world readable
+chmod 600 "$ROOT"/etc/NetworkManager/system-connections/* 2>/dev/null || true
+# conffile backups left by the --force-confnew installs are not part of an image
+find "$ROOT/etc" "$ROOT/usr" \( -name '*.dpkg-old' -o -name '*.dpkg-dist' -o -name '*.dpkg-new' \) -delete 2>/dev/null || true
+ww=$(find "$ROOT/etc" -type f -perm -002 2>/dev/null | wc -l)
+echo "  world-writable files left under /etc: $ww"
+[ "$ww" -eq 0 ] || warn "$ww world-writable files under /etc — check the overlay"
+
 say "assertions: the pieces that were silently missing before"
 must() {
     if [ -e "$ROOT$1" ]; then printf '  ok   %s\n' "$1"
