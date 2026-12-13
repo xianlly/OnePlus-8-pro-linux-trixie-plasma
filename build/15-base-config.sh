@@ -14,7 +14,8 @@ MIRROR_HOST=${MIRROR_HOST:-mirrors.ustc.edu.cn}
 # system clock is incorrect" — apt cannot install anything at all. Debian
 # archives are signature-verified, so http costs nothing in integrity.
 MIRROR=${MIRROR:-http://${MIRROR_HOST}/debian/}
-SUITE=${SUITE:-forky}
+# trixie is the product baseline; see the note in 10-bootstrap.sh.
+SUITE=${SUITE:-trixie}
 
 say "apt sources: $MIRROR ($SUITE)"
 cat > "$ROOT/etc/apt/sources.list" <<EOF

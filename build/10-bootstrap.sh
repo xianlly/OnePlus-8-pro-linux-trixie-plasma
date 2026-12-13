@@ -8,10 +8,12 @@ set -eu
 need_root
 ROOT=${ROOT:-/srv/build/root}
 MIRROR=${MIRROR:-https://mirrors.ustc.edu.cn/debian/}
-# Which Debian suite to build. forky (14/testing) is what the device runs today;
-# trixie (13/stable) is the control experiment for the Plasma Mobile 6.7.4 shell
-# bugs — it ships Plasma Mobile 6.3.6 instead. Override with SUITE=trixie.
-SUITE=${SUITE:-forky}
+# Which Debian suite to build. trixie (13/stable) is the product baseline: its
+# Plasma Mobile 6.3.6 has no raiselockscreenplugin, so the shell is usable on
+# this device (measured 2026-12-13). forky (14/testing) ships Plasma Mobile
+# 6.7.4, whose LockscreenOverlay swallows every tap and whose plasmashell
+# segfaults every few minutes — build it only for comparison: SUITE=forky.
+SUITE=${SUITE:-trixie}
 
 [ -e "$ROOT/etc/debian_version" ] && { echo "already bootstrapped"; exit 0; }
 
