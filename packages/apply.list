@@ -15,6 +15,12 @@ libssc2
 fprintd
 libpam-fprintd
 
+# --- telephony -------------------------------------------------------------
+# SMS over IMS + VoLTE calls need the IMSD responder, packaged as 81voltd
+# (not in Debian; see vendor/README.md and apply/60-telephony.sh).
+libqmi-proxy
+libqrtr1
+
 # --- desktop ----------------------------------------------------------------
 phosh
 phosh-mobile-settings

@@ -32,7 +32,8 @@ port — that work is the foundation this builds on (see [Credits](#credits)).
 | **Mobile data (LTE/5G)** | ✅ | SDX55 over PCIe/MHI, `qmapmux0.0`, patched ModemManager |
 | **Suspend / resume** | ✅ | `s2idle`, wakes on power key and RTC alarm |
 | Volume keys | ✅ | `gpio-keys` |
-| SMS / calls (VoLTE) | ❌ | needs an IMS/SIP client — see [Known limitations](#known-limitations) |
+| **SMS (over IMS)** | ✅ | `mmcli -s 0 --send` → `successfully sent the SMS` |
+| **Calls (VoLTE)** | ✅ | `dialing → ringing-out → active → terminated`; needs `81voltd` |
 | WWAN on/off in the UI | ⚠️ | no rfkill device for the modem; toggle is unreliable |
 | Cameras | ❌ | not ported (libcamera) |
 
@@ -71,6 +72,7 @@ sudo ./apply/10-install-files.sh     # units, udev rules, helper scripts
 sudo ./apply/20-sensors.sh           # sensor stack (needs the artefacts below)
 sudo ./apply/30-fingerprint.sh       # QSEE TEE layers for the Goodix TA
 sudo ./apply/40-sleep.sh             # stop the modem from aborting s2idle
+sudo ./apply/60-telephony.sh         # SMS + VoLTE calls (needs 81voltd in vendor/)
 sudo ./apply/90-verify.sh            # acceptance checks
 ```
 
@@ -93,35 +95,37 @@ Nothing in `vendor/` is redistributable, so the scripts expect you to provide it
 - The **OnePlus OTA sensor configuration tree** (`/usr/share/qcom/sm8250/OnePlus/instantnoodlep`,
   716 files) — installed by `oneplus-ota-fetch.service` from your own phone.
 - `slpi.mbn` / `adsp.mbn` firmware and the DSP/modem blobs from your own partitions.
-- A boot image whose kernel command line matches your rootfs UUID.
+- 81voltd — the IMSD responder that makes SMS and VoLTE calls work; the Mobian\n  port builds it as 81voltd_1.2.0-2np1_arm64.deb (see [docs/IMS.md](docs/IMS.md)).\n- A boot image whose kernel command line matches your rootfs UUID.
 
 See [`vendor/README.md`](vendor/README.md).
 
 ---
 
-## The three fixes that mattered
+## The four fixes that mattered
 
 | Fix | Symptom without it | Root cause | Doc |
 |---|---|---|---|
 | Sensor stack | `iio-sensor-proxy` exits: *No sensors or missing kernel drivers* | no `fastrpc` user/group and no `60-hexagonrpcd.rules`; **no `/usr/share/qcom` tree**; 3.7 does not know light/compass; the DSP builds its sensor table only at SLPI boot | [SENSORS](docs/SENSORS.md) |
 | Fingerprint | Settings reports *opening Goodix TA (qsee-app-loader running?)* | the Goodix TA lives in the Qualcomm TEE: `qsee-supplicant` + `qsee-app-loader@gfp9608` were never enabled | [FINGERPRINT](docs/FINGERPRINT.md) |
 | Suspend | `s2idle` exits after 2–4 s, `suspend_stats.fail` climbs | (1) the charger driver refuses to suspend while charging; (2) the SDX55 modem bounces M3↔M0 over PCIe and wakes the SoC every ~2 s | [SLEEP](docs/SLEEP.md) |
+| SMS + VoLTE calls | `cs-domain-not-available`; no voice at all | nobody answers the modem's **IMS Data (QMI service 770)** requests, so it never registers IMS and a VoLTE-only network has no CS domain to fall back to. postmarketOS ships `81voltd` for exactly this; Debian does not | [IMS](docs/IMS.md) |
 
-Everything else — kernel, GPU, audio, Wi-Fi, Bluetooth, modem data — comes from
-the Mobian/Nura device support and needed only configuration, not fixes.
+Everything else — kernel, GPU, audio, Wi-Fi, Bluetooth, data — comes from the
+Mobian/Nura device support and needed only configuration, not fixes.
 
 ## Known limitations
 
-- **SMS and calls need IMS/VoLTE.** With a VoLTE-only carrier config
-  (`OPLUS_hVoLTE_OPNMKT_CT`) there is no CS domain, so ModemManager fails with
-  `cs-domain-not-available`. The modem does publish an IMS service on QRTR
-  (`33 … IMS application service`) and the voice DSP modules are loaded, but
-  sending SMS over IMS needs a SIP/IMS client that neither ModemManager 1.24
-  nor this port provides. Treat SMS as **not working**.
+- **Telephony needs `81voltd`.** SMS and VoLTE calls work *only* with the IMSD
+  responder running (`apply/60-telephony.sh`). Without it the modem never
+  registers IMS and SMS fails with `cs-domain-not-available`.
+- **Telephony and suspend fight each other.** The sleep fix disables the modem's
+  wakeup sources; that is what makes `s2idle` last (92 s in a 90 s test) instead
+  of 5 s — but it also means **an incoming call cannot wake the phone**. Pick one:
+  `systemctl disable --now modem-wakeup-off.service` to receive calls (worse idle
+  power), or keep it enabled to sleep well. Outgoing calls and SMS work either way.
+  See [`docs/IMS.md`](docs/IMS.md#the-suspend-conflict--read-this).
 - **No suspend while charging.** `qcom-pm8150b-charger` prints
   `battery is charging, not suspending` and returns `EBUSY`. By design.
-- **The modem cannot wake the phone.** The sleep fix disables the SDX55 wakeup
-  sources on purpose, so an incoming call/SMS cannot resume the device on its own.
 - **WWAN toggle.** There is no rfkill device for the modem, so
   NetworkManager/Phosh's radio switch does not control it.
 - Cameras are not ported.
@@ -187,7 +191,8 @@ Debian forky/sid + Phosh 移植**，使用主线 postmarketOS 内核。
 | **移动数据（LTE/5G）** | ✅ | SDX55 走 PCIe/MHI，`qmapmux0.0`，需打过补丁的 ModemManager |
 | **休眠 / 唤醒** | ✅ | `s2idle`，电源键与 RTC 闹钟均可唤醒 |
 | 音量键 | ✅ | `gpio-keys` |
-| 短信 / 通话（VoLTE） | ❌ | 需要 IMS/SIP 客户端，见下方限制 |
+| **短信（over IMS）** | ✅ | `mmcli -s 0 --send` → `successfully sent the SMS` |
+| **通话（VoLTE）** | ✅ | `dialing → ringing-out → active → terminated`，需要 `81voltd` |
 | UI 里的 WWAN 开关 | ⚠️ | 调制解调器没有 rfkill 设备，开关不可靠 |
 | 摄像头 | ❌ | 未移植（libcamera） |
 
@@ -205,6 +210,7 @@ sudo ./apply/10-install-files.sh     # 单元、udev 规则、辅助脚本
 sudo ./apply/20-sensors.sh           # 传感器栈（需要 vendor/ 里的素材）
 sudo ./apply/30-fingerprint.sh       # 指纹所需的 QSEE TEE 两层
 sudo ./apply/40-sleep.sh             # 阻止调制解调器打断 s2idle
+sudo ./apply/60-telephony.sh         # 短信 + VoLTE 通话（需要 vendor/ 里的 81voltd）
 sudo ./apply/90-verify.sh            # 验收自检
 ```
 
@@ -225,31 +231,34 @@ sudo ./apply/90-verify.sh            # 验收自检
 - **一加 OTA 传感器配置树**（`/usr/share/qcom/sm8250/OnePlus/instantnoodlep`，716 个文件），
   由 `oneplus-ota-fetch.service` 从你自己的手机里取。
 - `slpi.mbn` / `adsp.mbn` 等固件与 DSP/调制解调器素材，来自你自己的分区。
+- 81voltd —— 让短信与 VoLTE 通话可用的 IMSD 应答者；Mobian 移植构建为
+  81voltd_1.2.0-2np1_arm64.deb（见 [docs/IMS.md](docs/IMS.md)）。
 - 一个内核命令行与本机 rootfs UUID 匹配的启动镜像。
 
-## 三个关键修复
+## 四个关键修复
 
 | 修复 | 不做会怎样 | 根因 | 文档 |
 |---|---|---|---|
 | 传感器栈 | `iio-sensor-proxy` 直接退出：*No sensors or missing kernel drivers* | 缺 `fastrpc` 用户/组与 `60-hexagonrpcd.rules`；**缺 `/usr/share/qcom` 配置树**；3.7 不认 light/compass；DSP 只在 SLPI 启动时建表 | [SENSORS](docs/SENSORS.md) |
 | 指纹 | 设置里报 *opening Goodix TA (qsee-app-loader running?)* | Goodix 的 TA 跑在 Qualcomm TEE 里，`qsee-supplicant` 与 `qsee-app-loader@gfp9608` 从未启用 | [FINGERPRINT](docs/FINGERPRINT.md) |
 | 休眠 | `s2idle` 2～4 秒就退出，`suspend_stats.fail` 累加 | ①充电时充电器驱动拒绝挂起；②SDX55 在 PCIe 上 M3↔M0 抖动，每约 2 秒把 SoC 吵醒 | [SLEEP](docs/SLEEP.md) |
+| 短信 + VoLTE 通话 | 发送报 `cs-domain-not-available`；完全没有语音 | 没人应答 modem 的 **IMS Data 请求（QMI service 770）**，所以 IMS 从未注册，而纯 VoLTE 网络又没有 CS 域可退回。postmarketOS 用 `81voltd` 补这一层，Debian 没有 | [IMS](docs/IMS.md) |
 
 其余部分（内核、GPU、音频、Wi-Fi、蓝牙、数据）来自 Mobian/Nura 的设备支持，
 本仓库只做了配置。
 
 ## 已知限制
 
-- **短信与通话依赖 IMS/VoLTE。** 载波配置是纯 VoLTE 的
-  （`OPLUS_hVoLTE_OPNMKT_CT`），没有 CS 域，ModemManager 会报
-  `cs-domain-not-available`。调制解调器确实在 QRTR 上发布了 IMS 服务
-  （`33 … IMS application service`），语音 DSP 模块（`q6voice`/`q6cvp`/`q6mvm`）
-  也已加载，但"短信 over IMS"需要一个 SIP/IMS 客户端，ModemManager 1.24 与
-  本移植都不提供。**请把短信当作不可用。**
+- **电话功能依赖 `81voltd`。** 短信与 VoLTE 通话只有在 IMSD 应答者运行时才可用
+  （`apply/60-telephony.sh`）。没有它，modem 不会注册 IMS，发短信会报
+  `cs-domain-not-available`。
+- **电话与休眠互相冲突。** 休眠修复关闭了 modem 的唤醒源，这才让 `s2idle` 能撑住
+  （90 秒目标实测 92 秒，否则只有 5 秒）—— 但代价是**来电无法唤醒手机**。必须二选一：
+  `systemctl disable --now modem-wakeup-off.service` 换取来电（待机更费电），
+  或保留它以省电。外呼与发短信两种情况都不受影响。
+  详见 [`docs/IMS.md`](docs/IMS.md)。
 - **充电时无法休眠**：`qcom-pm8150b-charger` 会打印 `battery is charging, not suspending`
   并返回 `EBUSY`，这是驱动设计。
-- **调制解调器无法唤醒手机**：休眠修复有意关闭了 SDX55 的唤醒源，
-  所以来电/短信不能自动唤醒设备。
 - **WWAN 开关不可靠**：调制解调器没有 rfkill 设备，NetworkManager/Phosh 的
   射频开关控制不到它。
 - 摄像头未移植。

@@ -20,12 +20,12 @@ Values marked as examples are from that device; MAC/IP/serial are anonymised.
 | Gyroscope | ➖ | present (`lsm6dso`), but `iio-sensor-proxy` has no gyro D-Bus API — not exposed |
 | Fingerprint | ✅ | Goodix optical under-display; `net.reactivated.Fprint` enumerates `/net/reactivated/Fprint/Device/0`, `Claim` succeeds, print enrolled, authentication verified from Settings |
 | Mobile data | ✅ | SDX55 over PCIe/MHI: `mmcli` `state: connected`, `access tech: lte, 5gnr`, `qmapmux0.0` with a carrier `10.x.x.x/30` address |
-| Suspend | ✅ | `s2idle`: 90 s RTC-alarm test slept 92 s; `suspend_stats.success` increments; wakes on power key |
+| Suspend | ✅ | `s2idle`: 90 s RTC-alarm test slept 92 s; `suspend_stats.success` increments; wakes on power key. Only with `modem-wakeup-off` active — see docs/IMS.md for the tradeoff |
 | Resume health | ✅ | after resume: sensors 4/4, Wi-Fi, `qmapmux0.0`, Bluetooth, TEE all still active, `systemctl --failed` empty |
 | Volume keys | ✅ | `gpio-keys` `KEY=c000000000000` (VOLUME_UP/DOWN) |
 | Failed units | ✅ none | `tqftpserv-populate-readwrite` masked (not used on this layout) |
-| SMS | ❌ | `cs-domain-not-available` (no CS domain; needs IMS) |
-| Calls / VoLTE | ❌ | needs an IMS/SIP client |
+| SMS | ✅ | `mmcli -s 0 --send` → `successfully sent the SMS` (needs `81voltd`) |
+| Calls / VoLTE | ✅ | `dialling → ringing-out → active → terminated` to 10086; audio path `q6voiced` + `sdx55-callaudio` |
 | WWAN toggle | ⚠️ | no rfkill device for the modem |
 | Cameras | ❌ | libcamera not ported |
 

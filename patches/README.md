@@ -15,7 +15,7 @@ Unsupported QMI kernel driver for mhi_net
 
 Symptom: `mmcli -L` shows a modem, but no bearer comes up and `qmapmux0.0`
 never gets an address. With the backport, NetworkManager binds `CTNET` to
-`qrtr3` and `qmapmux0.0` gets a carrier `10.x.x.x/30` address.
+`qrtr3` and `qmapmux0.0` gets a carrier `10.x.x.x/28` address (IPv4+IPv6).
 
 The patch series lives in the Mobian OnePlus 8 Pro port:
 
@@ -35,6 +35,37 @@ sudo dpkg -i modemmanager_*.deb libmm-glib0_*.deb
 
 Newer ModemManager releases may include the change upstream — check before
 patching.
+
+## 81voltd — the IMS Data (IMSD) responder — **required for SMS and VoLTE**
+
+This is the one that decides whether telephony works at all.
+
+On a VoLTE-only network there is no CS domain, so SMS and calls must go over IMS.
+IMS registration is driven by the modem firmware, but the modem first asks the
+application processor to bring up the IMS PDN over QMI **service 770** (IMSD,
+requests `0x20` start / `0x21` stop). `ModemManager` does not implement IMSD:
+
+```
+mmcli -s 0 --send   →  error: cs-domain-not-available
+```
+
+`81voltd` is a minimal IMSD responder. postmarketOS ships it as a dependency of
+`soc-qcom-modem` and enables it at boot (`rc-update add 81voltd default`), which
+is why Nura has working SMS and calls.
+
+The Mobian OnePlus 8 Pro port packages it for Debian with three patches:
+`81voltd 1.2.0-2np1`. Install it as described in `docs/IMS.md` and
+`apply/60-telephony.sh`.
+
+Verified here:
+
+```
+[modem0/bearer1] apn: IMS | ip type: ipv6 | profile id: 2 | connected
+call0: dialing (outgoing-started) → ringing-out → active → terminated
+mmcli -s 0 --send → successfully sent the SMS
+```
+
+Upstream: the `81voltd` project; packaging and patches from the port.
 
 ## hexagonrpcd — writable sensor registry
 
@@ -62,12 +93,6 @@ that fix and see sensors disappearing after a subsystem restart, apply the event
 handler patch from the Mobian port's `debpatches/iio-sensor-proxy/`.
 
 Upstream: <https://gitlab.freedesktop.org/hadess/iio-sensor-proxy>
-
-## 81voltd (VoLTE)
-
-The port builds `81voltd 1.2.0` with three patches to drive IMS. **It is not
-used by this port**: nothing here implements an IMS client, which is why SMS and
-calls do not work (see `docs/STATUS.md`). Kept here as a pointer only.
 
 ## No kernel patches
 

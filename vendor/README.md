@@ -84,3 +84,16 @@ The working combination in this port:
 
 Keep the DSP side (musl build) and the userspace side (Debian native) separate;
 mixing them was one of the dead ends documented in `docs/SENSORS.md`.
+
+## 7. `81voltd` (SMS + VoLTE calls)
+
+The IMSD responder that makes telephony work. Not in Debian; the Mobian port
+builds it as `81voltd_1.2.0-2np1_arm64.deb` (three patches on top of 1.2.0).
+Put the .deb in this directory; `apply/60-telephony.sh` installs it.
+
+Why it is needed: the modem asks the application processor to bring up the IMS
+PDN over QMI **service 770** (IMSD). Without an answer the modem never registers
+IMS and SMS fails with `cs-domain-not-available`. postmarketOS ships `81voltd`
+in `soc-qcom-modem`; Debian does not. Details: `docs/IMS.md`.
+
+Runtime dependencies: `libqmi-proxy libqmi-glib5 libmm-glib0 libqrtr1`.
