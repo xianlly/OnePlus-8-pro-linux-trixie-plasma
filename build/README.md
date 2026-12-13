@@ -10,14 +10,17 @@ never on the running system.
 | 10 | `10-bootstrap.sh` | debootstrap forky/sid minbase (forky, `--variant=minbase`, 364M) | working |
 | 15 | `15-base-config.sh` | mirror, IPv4 pinning, hostname, fstab, locale skeleton | working |
 | 20 | `20-kernel-firmware.sh` | kernel modules, **whole** `/lib/firmware`, `/usr/share/qcom`, `modinfo` closure check | working |
-| 30 | `30-hardware.sh` | `files/` overlay, fastrpc, runtime packages (recommends **on**), patched debs, musl binaries, ExecStart+ldd closure | working |
+| 30 | `30-hardware.sh` | `files/` overlay, fastrpc, runtime packages (recommends **on**), patched debs, the unowned musl binaries | working |
+| 35 | `35-fingerprint.sh` | the fingerprint runtime: trimmed `/usr/local/nura` (21 files, 8.6 MB) from `nura-fprintd.closure` | working |
 | 40 | `40-desktop.sh` | Plasma + greetd, `vt=7`, desktop shell first, `~/.config` ownership | working |
 | 50 | `50-ime-locale.sh` | zh_CN locale, fcitx5 + Chinese addons | working |
 | 60 | `60-policy.sh` | openssh **with host keys**, network profiles, power policy | working |
 | 61 | `61-enable-units.sh` | enable units via `chroot_run` (bare chroot silently fails) | working |
+| 62 | `62-verify.sh` | final closure: required paths, `display-manager`, every `ExecStart` + `ldd` (follows shell wrappers, honours `Environment=`) | **run last** |
 | 90 | `90-switch.sh` | switch `/` to the new tree (see the warning below) | do not use yet |
 | — | `lib.sh` | helpers: `chroot_run`, `copy_tree`, `copy_contents` | — |
 | — | `assets.manifest` | hashes of everything no package owns | — |
+| — | `nura-fprintd.closure` | the 21 files of the fingerprint runtime, with hashes | — |
 
 `21-*` and `31-*` were one-off repair scripts from the first attempt; they are
 superseded by the rewritten 20/30 and were removed.
@@ -38,6 +41,15 @@ superseded by the rewritten 20/30 and were removed.
    symlink exists, not a `*.wants` entry.
 7. **Plasma Mobile 6.7.4** cannot be the default session: `LockscreenOverlay`
    re-creates a full-screen overlay and swallows taps. Use `plasma.desktop`.
+8. **Do not install Debian `fprintd` / `libfprint-2-2`.** They ship
+   `net.reactivated.Fprint.service` with `Exec=/usr/libexec/fprintd`, which
+   overwrites the Nura one (`Exec=/usr/local/bin/fprintd-daemon`) and silently
+   starts a daemon without the `goodixoplus` driver — devices then enumerate as 0.
+   `libpam-fprintd` pulls both back in (P4 decision, not P1).
+9. **Closure checks must run last** (stage 62). `ldd` on a shell wrapper prints
+   `not a dynamic executable`, so a check that only greps for `not found` passes
+   even when the binary the wrapper `exec`s is missing entirely — which is exactly
+   how the fingerprint stack could be absent while the build reported success.
 
 ## Verifying before touching the device
 

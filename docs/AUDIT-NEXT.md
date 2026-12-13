@@ -44,3 +44,26 @@ Follows `docs/AUDIT-ANSWER-Q1-Q9.md`. Everything below was true at commit time.
 - Do not hand-pick firmware directories.
 - Do not treat `assets.manifest` "origin = unknown" entries as optional; they
   are the ones that silently break fingerprint and sensors.
+
+---
+
+## Resolution log — second audit session, 2026-12-13
+
+Decisions and fixes made after the list above was written.
+
+| item | resolution |
+|---|---|
+| **D6 / Q3** | **Decided: trim.** The daemon needs 21 files / 8,574,716 B, listed with hashes in `build/nura-fprintd.closure` and installed by the new `build/35-fingerprint.sh`. Proven sufficient on the device: with only those files, `LD_LIBRARY_PATH=<tree>/lib bin/fprintd --help` resolves every library and exits 0. The full tree is 1.27 GiB. |
+| **Q4** | **`goodix-fp-overlay` is not shipped.** Needs `Qt_6.12` (system has 6.11.2), nothing invokes it, and its closure is 249 MiB of musl Mesa/LLVM (`libLLVM` 169.5 + `libgallium` 36.7). Rebuilding it against Debian Qt is impossible in forky: `layer-shell-qt-dev` is not available. Binary stays in the archive; `build/assets.manifest` records it as NOT shipped. |
+| **N1** (new defect) | The `ExecStart` closure check in stage 30 was a no-op for shell wrappers — `ldd` on a script prints `not a dynamic executable`, so `grep 'not found'` passed even with the daemon absent. Moved to `build/62-verify.sh`, which runs last, follows `exec <path>` in wrappers, and honours each unit's `Environment=` so `LD_LIBRARY_PATH` is set for `ldd`. It now `die`s instead of warning. |
+| **N2** (new defect) | Stage 30 no longer installs Debian `fprintd` / `libfprint-2-2`: their `net.reactivated.Fprint.service` (`Exec=/usr/libexec/fprintd`) overwrites the Nura one (`Exec=/usr/local/bin/fprintd-daemon`), so D-Bus would activate a daemon without the `goodixoplus` driver. |
+| **N3** (new defect) | The Nura D-Bus activation file was missing from the repo. Added as `files/usr/share/dbus-1/system-services/net.reactivated.Fprint.service`, byte-identical to the device copy (sha256 `eb7addad…`, 89 B). |
+| **D10** | Confirmed placeholder: its own description is "temporary dependency stub for Mobian image build" and `dpkg -L` lists only `/`. Documented in `build/assets.manifest`. |
+| **D11** | Confirmed unreferenced leftover; not carried. |
+| **D12** | `SHA256SUMS` now covers `rescue3.img` and the five `trial-*` images, and was re-verified with `sha256sum -c` (12/12 OK). `trial-plasma.img` and `trial-plasma-chroot-good.img` are byte-identical. |
+| **Q6** | Still open by nature: no trial image has been booted. Unchanged. |
+
+What is still missing from a "Plasma fingerprint unlock": `libpam-fprintd` (PAM
+route) or a rebuilt overlay. Both are P4; the trimmed runtime gives the same
+fprintd D-Bus capability Phosh uses today.
+

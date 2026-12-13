@@ -4,8 +4,10 @@
 # Two rules learned the hard way (audit D3/D4):
 #   * packages that form a runtime stack (network, desktop, IME) keep their
 #     Recommends — dropping them is what removed wpasupplicant and broke WPA;
-#   * every ExecStart= a unit references must exist and resolve its libraries,
-#     including the locally built musl binaries that no package owns.
+#   * the locally built musl binaries that no package owns must be copied
+#     explicitly. The closure check that proves they all resolve lives in stage
+#     62, which runs *after* every copying stage — in stage 30 it could not see
+#     the fingerprint runtime that stage 35 installs.
 set -eu
 . "$(dirname "$0")/lib.sh"
 
@@ -22,11 +24,17 @@ chroot_run "$ROOT" getent passwd fastrpc >/dev/null || \
     chroot_run "$ROOT" useradd -r -g fastrpc -d /var/lib/fastrpc -s /usr/sbin/nologin fastrpc
 
 say "runtime packages (recommends ON — do not add --no-install-recommends here)"
+# Deliberately NOT installed here: Debian's `fprintd` / `libfprint-2-2`.
+# They ship /usr/share/dbus-1/system-services/net.reactivated.Fprint.service with
+# Exec=/usr/libexec/fprintd, which overwrites the Nura one we need
+# (Exec=/usr/local/bin/fprintd-daemon). D-Bus would then activate a daemon built
+# without the goodixoplus driver and fingerprint devices would enumerate as 0.
+# `libpam-fprintd` drags both of them back in; it is a P4 decision, not P1.
 chroot_run "$ROOT" apt-get install -y \
     modemmanager network-manager bluetooth bluez \
     pipewire pipewire-pulse wireplumber \
     hexagonrpcd iio-sensor-proxy \
-    fprintd alsa-ucm-conf alsa-utils 2>&1 | tail -5
+    alsa-ucm-conf alsa-utils 2>&1 | tail -5
 
 say "patched packages"
 mkdir -p "$ROOT/tmp/debs"
@@ -48,27 +56,8 @@ done
 for f in /lib/ld-musl-aarch64.so.1 /lib/libc.musl-aarch64.so.1 /lib/libhexagonrpc.so.0.5; do
     [ -e "$f" ] && cp -a "$f" "$ROOT/lib/"
 done
-[ -d /usr/local/nura ] && { warn "/usr/local/nura (1.3G) is NOT copied yet — see docs/AUDIT-ANSWER-Q1-Q9.md Q3"; }
-
-say "ExecStart closure: every path a unit runs must exist and link cleanly"
-bad=0
-for u in "$ROOT"/etc/systemd/system/*.service "$ROOT"/usr/lib/systemd/system/*.service; do
-    [ -f "$u" ] || continue
-    for exe in $(awk -F= '/^ExecStart=/{print $2}' "$u" 2>/dev/null | awk '{print $1}' | grep '^/' | sed 's/^-//'); do
-        if [ ! -x "$ROOT$exe" ]; then
-            echo "  MISSING EXEC $exe  (from $(basename "$u"))"
-            bad=$((bad+1))
-            continue
-        fi
-        if chroot_run "$ROOT" ldd "$exe" 2>/dev/null | grep -q 'not found'; then
-            echo "  UNRESOLVED LIBS $exe"
-            chroot_run "$ROOT" ldd "$exe" 2>/dev/null | grep 'not found' | sed 's/^/      /'
-            bad=$((bad+1))
-        fi
-    done
-done
-echo "  problems: $bad"
-[ "$bad" -eq 0 ] || warn "ExecStart closure has $bad problem(s) — fix before trial boot"
+[ -d /usr/local/nura ] || die "host has no /usr/local/nura — stage 35 cannot build the fingerprint runtime"
+say "  /usr/local/nura is trimmed by stage 35 (build/nura-fprintd.closure)"
 
 say "services"
 for unit in hexagonrpcd-sdsp.service iio-sensor-proxy.service qsee-supplicant.service \

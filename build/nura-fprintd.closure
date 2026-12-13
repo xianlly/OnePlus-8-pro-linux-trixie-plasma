@@ -1,0 +1,39 @@
+# The fingerprint runtime that no Debian package provides (audit Q3 = "trim").
+#
+# /usr/local/nura is a 1.27 GiB musl Qt 6.12 + KF6 tree harvested from Nura. Of
+# that, exactly the files below are needed by
+#     /usr/local/nura/bin/fprintd            (the daemon fprintd.service runs)
+#     /usr/sbin/qsee-supplicant              (QSEE supplicant)
+#     /usr/sbin/qsee-app-loader              (loads the gfp9608 TA)
+# Everything else in the tree (libQt6*, libLLVM 169 MiB, libgallium 36 MiB, the
+# KF6 set) belongs to goodix-fp-overlay, which is NOT shipped: it is dead code
+# (needs Qt_6.12, nothing invokes it) and forky has no layer-shell-qt-dev to
+# rebuild it against Debian Qt. See docs/AUDIT-NEXT.md Q3/Q4.
+#
+# Proven sufficient on the device 2026-12-13: copying only these files and
+# running `LD_LIBRARY_PATH=<tree>/lib <tree>/bin/fprintd --help` resolves every
+# library and exits 0.
+#
+# format: sha256  path.  For symlinked sonames the hash is that of the target,
+# and the target file is copied alongside so the soname link stays valid.
+ea4e0b5203f8a149e20c8ddd04a79cdd540d5bd803725f778a76449b61edfd21  /usr/local/nura/bin/fprintd
+824304bb97a8017b01f4732115987373513e35769e295139efa2f42e604ce75b  /usr/local/nura/lib/libblkid.so.1
+0ec2c65c49698e58da55c9ae298ac217bf6c5412a2250baaec7c02d82ebd05bc  /usr/local/nura/lib/libeconf.so.0
+11fb78c8c9fa61587e7f1e6ed6693e0e69b195cde39f1b25814e0df21e5ffd51  /usr/local/nura/lib/libffi.so.8
+39e929342ecb7c2fcacba2258bd28e7488f0bbe0562819751c506caf4c51b63e  /usr/local/nura/lib/libfprint-2.so.2
+6afbcafcef668a755ba463557381584470bae031605170b641f7e0e6c3898f9c  /usr/local/nura/lib/libgio-2.0.so.0
+1b61493db066ead8e415a4aa3908de9b91c5adde679fabc03ccd607002b98030  /usr/local/nura/lib/libglib-2.0.so.0
+1e2f40bd9be0f6bd5d32de97cc041dfd3bd5aa31748fb28a82619fd813a4ef74  /usr/local/nura/lib/libgmodule-2.0.so.0
+d7adeaa7f671d2f358b08fa765f0c5b739f73a205ed27dd751d1432bbd9851ed  /usr/local/nura/lib/libgobject-2.0.so.0
+35fccc84abe052e4c983d065187e5c11390092e7f9a35f5d75ce6355e8e48389  /usr/local/nura/lib/libgudev-1.0.so.0
+d431424c1231168ad713b7c15ef6f3f2b7a3328b55f49df3440f0fee348a942e  /usr/local/nura/lib/libgusb.so.2
+2bd2d78914b2f50ca105017e0822b52cb41f8a66b4b5c0f1a5d575a44e070423  /usr/local/nura/lib/libintl.so.8
+252542bdf4f1a4700ae2846c8a1abdae2add0ca6a515edc29a024af180959a49  /usr/local/nura/lib/libjson-glib-1.0.so.0
+10ca430464cfbd0c61419e3b6742e77c552e44d7dbb066a651dceef3eec49f3e  /usr/local/nura/lib/libmount.so.1
+d6a64c6aa72386c7334aaef33ae46a978f6e4b1626740f94e3d74bb4a734bfdd  /usr/local/nura/lib/libpcre2-8.so.0
+c3ecfc5e9b27a001c9b00f3f0b66f24e3122eabd9b29780b15783b3e524fea21  /usr/local/nura/lib/libpolkit-gobject-1.so.0
+e4b360d6f2332a7c8587b7bc89f319e3a36d3c1a3d780e5e6e50fd8976a13674  /usr/local/nura/lib/libsystemd.so.0
+778d4025aa5d6faa9c618d9d25c71eb3ff27faa857e26b23fa5090bbafec8c3e  /usr/local/nura/lib/libucontext.so.1
+8d95d3bb452f9b5fb1415624dabca9b9f2e2017b9bfd4c86432ff2b27453cc9e  /usr/local/nura/lib/libudev.so.1
+09bde7efe26b8acfad682bf32c5cf05bdb973c64d1338c5c8b7e9c8a6073e76c  /usr/local/nura/lib/libusb-1.0.so.0
+0ad1835b2abd14d0297d4ef0694460bc06ed964478a166a698c10608b2b2abbb  /usr/local/nura/lib/libz.so.1

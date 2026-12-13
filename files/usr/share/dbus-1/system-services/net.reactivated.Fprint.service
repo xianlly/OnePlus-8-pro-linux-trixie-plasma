@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=net.reactivated.Fprint
+Exec=/usr/local/bin/fprintd-daemon
+User=root

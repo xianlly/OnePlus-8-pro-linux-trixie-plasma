@@ -7,17 +7,41 @@
 # (mtime 2026-12-13 02:10, the same batch as the Nura harvest) and no source
 # tree or build script was ever found on the device. They are recorded here so a
 # new build fails loudly instead of silently shipping without them.
-50988d0850c8d3e26948ec4e1ab9d9a3dd51136785f8961d220c9bc17339e0b1  67392   /usr/sbin/qsee-supplicant        unknown(no dpkg owner,musl)   no (copy from live)
-253b69004a46da102a0db4c16618c5aaf022e2ef864352a27b37c13bf2f10136  67312   /usr/sbin/qsee-app-loader        unknown(no dpkg owner,musl)   no (copy from live)
-f03d806c1d25f4f7875c7a142195cfa74bbb2e21ae96e1e53460ae6d900e324e  67976   /usr/sbin/goodix-fp-overlay      unknown(needs Qt_6.12 from /usr/local/nura)  no
-98e3f5fe7e4527fc86ebfa754cb781a99e4733dcbe9e7118c405b26e001c9bcc  68416   /usr/bin/hexagonrpcd             unknown(musl build, "local build <local@localhost>" per dpkg)  no
-4723e4caefd84b40d4164d62762360d3e7ab0b968eae16ea4aa6781e6d59141e  723480  /lib/ld-musl-aarch64.so.1        unknown; musl package is NOT installed  no
-fb690bf929cbde6cbee2518d2a0b4bf3060fae26666304eb5a50b7f76b7e4b40  67240   /lib/libhexagonrpc.so.0.5        unknown                        no
-2cea7ad36e864324beb2ef8cb43b11353d8bbeeb7c18dd1451258673bee2c499  91      /usr/local/bin/fprintd-daemon    hand-written wrapper -> /usr/local/nura/bin/fprintd  no
-2a54559a161f9aa39f80f6fe180b4ac8660bc29adc10f07488982499ba44c2f6  8506680 /srv/oneplus-instantnoodlep-support_2026.11.22-7_arm64.deb  Mobian/Nura support package  no
-a6906ea357a0a852196d590b5620a6e374a2e1f2902ae8d852e72118f7896f91  736     /srv/hexagonrpcd_0.5.0_arm64.deb  PLACEHOLDER deb: 736 bytes, owns no files  no
-# 81voltd and the mhi-net ModemManager are in D:\oneplus8pro-snapshots\Forky-Working-2026-12-12\patched-debs\
-# sha256 not yet recorded here (audit D4 wants them; collect with `sha256sum` and append).
-#   /usr/local/nura  1368520512 bytes, 1259 files — required by fprintd.service
-#   (Environment=LD_LIBRARY_PATH=/usr/local/nura/lib). NOT yet copied by any stage; see Q3.
-#   /lib/firmware    843541340 bytes total; ath11k alone 66929536.
+50988d0850c8d3e26948ec4e1ab9d9a3dd51136785f8961d220c9bc17339e0b1  67392   /usr/sbin/qsee-supplicant        unknown(no dpkg owner,musl)   no (copied by stage 30)
+253b69004a46da102a0db4c16618c5aaf022e2ef864352a27b37c13bf2f10136  67312   /usr/sbin/qsee-app-loader        unknown(no dpkg owner,musl)   no (copied by stage 30)
+98e3f5fe7e4527fc86ebfa754cb781a99e4733dcbe9e7118c405b26e001c9bcc  68416   /usr/bin/hexagonrpcd             unknown(musl build, "local build <local@localhost>" per dpkg)  no (copied by stage 30)
+4723e4caefd84b40d4164d62762360d3e7ab0b968eae16ea4aa6781e6d59141e  723480  /lib/ld-musl-aarch64.so.1        unknown; musl package is NOT installed  no (copied by stage 30)
+fb690bf929cbde6cbee2518d2a0b4bf3060fae26666304eb5a50b7f76b7e4b40  67240   /lib/libhexagonrpc.so.0.5        unknown                        no (copied by stage 30)
+2cea7ad36e864324beb2ef8cb43b11353d8bbeeb7c18dd1451258673bee2c499  91      /usr/local/bin/fprintd-daemon    hand-written wrapper -> /usr/local/nura/bin/fprintd  no (copied by stage 30)
+eb7addad4f2d045f800b1d96e3ee6d57041faa3152d09f718f56c81473c52bfe  89      /usr/share/dbus-1/system-services/net.reactivated.Fprint.service  Nura harvest, no dpkg owner  YES (files/, stage 30 overlay)
+13c1f316f19b605d27addd9048fd62b8408c33e1a358d7485946be9ebd131a03  17076   /srv/build/debs/81voltd_1.2.0-2np1_arm64.deb   Mobian/Nura port (patch on 81voltd 1.2.0)  no (patched-debs archive)
+ea0d7eaa33a6d541b0268e976ca76dcd1bba84bd0fd4ff8c0b090297eda41a96  975588  /srv/build/debs/modemmanager_1.24.2-2_arm64_mhi-net.deb  mhi-net backport        no (patched-debs archive)
+2a54559a161f9aa39f80f6fe180b4ac8660bc29adc10f07488982499ba44c2f6  8506680 /srv/oneplus-instantnoodlep-support_2026.11.22-7_arm64.deb  Mobian/Nura support package; ships ONLY drop-ins, no binaries (vendor/README.md §1)  no (patched-debs archive)
+
+# NOT shipped on purpose
+# ---------------------------------------------------------------------------
+# /usr/sbin/goodix-fp-overlay  67976 B  f03d806c1d25f4f7875c7a142195cfa74bbb2e21ae96e1e53460ae6d900e324e
+#   Dead code (audit Q4): needs Qt_6.12 (system has 6.11.2), nothing invokes it —
+#   no unit, no PAM entry, no KWin script. Its runtime closure is 249 MiB of musl
+#   Mesa/LLVM (libLLVM 169.5 + libgallium 36.7) for an unconnected overlay, and
+#   forky has no layer-shell-qt-dev, so it cannot be rebuilt against Debian Qt.
+#   Decision 2026-12-13: keep the binary in the archive, do not put it in a rootfs.
+#
+# /usr/local/nura  full tree  1368520512 B / 1259 files
+#   Only needed by the overlay above. The fingerprint daemon needs 21 files
+#   (8,574,716 B) — listed with hashes in build/nura-fprintd.closure, installed by
+#   build/35-fingerprint.sh. Proven sufficient: with only those files,
+#   `LD_LIBRARY_PATH=<tree>/lib <tree>/bin/fprintd --help` resolves everything
+#   and exits 0.
+#
+# /usr/local/lib/musl  13 MB / 22 files
+#   Unreferenced leftover (audit D11): no /etc/ld-musl-aarch64.path, no rpath, no
+#   unit or LD_LIBRARY_PATH mentions it. NOT carried.
+#
+# /srv/hexagonrpcd_0.5.0_arm64.deb  736 B  a6906ea357a0a852196d590b5620a6e374a2e1f2902ae8d852e72118f7896f91
+#   PLACEHOLDER deb: its own description says "temporary dependency stub for
+#   Mobian image build" and `dpkg -L` lists only "/.". It owns no files and is
+#   NOT the source of /usr/bin/hexagonrpcd (audit D10). Delete it from the archive.
+#
+# /lib/firmware  843541340 B total; ath11k alone 66929536. Carried whole by
+# stage 20, which also asserts the modinfo closure.

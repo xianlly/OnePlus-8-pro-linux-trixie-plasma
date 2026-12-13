@@ -1,0 +1,56 @@
+#!/bin/sh
+# Stage 35: the fingerprint runtime — a *trimmed* /usr/local/nura.
+#
+# fprintd.service runs /usr/local/bin/fprintd-daemon, which execs
+# /usr/local/nura/bin/fprintd (a musl build) with LD_LIBRARY_PATH=/usr/local/nura/lib.
+# The whole nura tree is 1.27 GiB; the files actually needed are 21 (see
+# nura-fprintd.closure). Proven sufficient on the device: with only those files,
+# `fprintd --help` resolves every library and exits 0.
+#
+# Not shipped: /usr/sbin/goodix-fp-overlay. It is dead code (needs Qt_6.12, no unit
+# or PAM entry invokes it) and it drags in 249 MiB of musl Mesa/LLVM. forky has no
+# layer-shell-qt-dev, so it cannot be rebuilt against Debian Qt either.
+set -eu
+. "$(dirname "$0")/lib.sh"
+
+need_root
+[ -d "$ROOT/etc" ] || die "no rootfs at $ROOT"
+LIST="$REPO/build/nura-fprintd.closure"
+[ -f "$LIST" ] || die "missing $LIST"
+
+say "trimmed nura runtime (audit Q3 = trim, Q4 = overlay not shipped)"
+say "copy + verify"
+n=0
+while read -r sum path; do
+    case "$sum" in ''|'#'*) continue ;; esac
+    [ -e "$path" ] || die "missing on this host: $path"
+    cp -a --parents "$path" "$ROOT"
+    # sonames are symlinks: carry the target file too or the link dangles
+    tgt=$(readlink -f "$path")
+    [ "$tgt" = "$path" ] || cp -a --parents "$tgt" "$ROOT"
+    got=$(sha256sum "$ROOT$path" | cut -d' ' -f1)
+    [ "$got" = "$sum" ] || die "hash mismatch for $path (want $sum, got $got)"
+    n=$((n+1))
+done < "$LIST"
+echo "  verified $n entries"
+du -sh "$ROOT/usr/local/nura" 2>/dev/null
+
+say "the daemon must resolve and run with this tree alone"
+bad=0
+for exe in /usr/local/nura/bin/fprintd; do
+    out=$(chroot_run "$ROOT" env LD_LIBRARY_PATH=/usr/local/nura/lib ldd "$exe" 2>&1 || true)
+    if printf '%s\n' "$out" | grep -q 'not found'; then
+        printf '%s\n' "$out" | grep 'not found' | sed 's/^/  MISSING /'
+        bad=1
+    fi
+done
+[ "$bad" -eq 0 ] || die "fingerprint runtime does not resolve"
+echo "  ldd: clean"
+
+if chroot_run "$ROOT" env LD_LIBRARY_PATH=/usr/local/nura/lib /usr/local/nura/bin/fprintd --help >/dev/null 2>&1; then
+    echo "  smoke: fprintd --help exits 0"
+else
+    die "fingerprint runtime does not start — do not ship this rootfs"
+fi
+
+say "done"

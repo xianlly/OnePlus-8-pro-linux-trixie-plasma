@@ -1,0 +1,96 @@
+#!/bin/sh
+# Stage 62: final closure check — must run AFTER every copying stage.
+#
+# This exists because the check that used to live in stage 30 was useless for the
+# one case it mattered: fprintd.service runs a *shell wrapper*, `ldd` on a script
+# prints "not a dynamic executable", and `grep 'not found'` therefore passed even
+# when the daemon it execs did not exist anywhere in the new root.
+set -eu
+. "$(dirname "$0")/lib.sh"
+
+need_root
+[ -d "$ROOT/etc" ] || die "no rootfs at $ROOT"
+
+bad=0
+
+say "required paths that no unit names"
+for p in /usr/local/bin/fprintd-daemon \
+         /usr/local/nura/bin/fprintd \
+         /lib/ld-musl-aarch64.so.1 /lib/libc.musl-aarch64.so.1 /lib/libhexagonrpc.so.0.5 \
+         /usr/sbin/qsee-supplicant /usr/sbin/qsee-app-loader /usr/bin/hexagonrpcd \
+         /usr/share/dbus-1/system-services/net.reactivated.Fprint.service \
+         /etc/ssh/ssh_host_ed25519_key \
+         /etc/greetd/config.toml \
+         /usr/share/wayland-sessions/plasma.desktop; do
+    if [ -e "$ROOT$p" ]; then
+        printf '  ok       %s\n' "$p"
+    else
+        printf '  MISSING  %s\n' "$p"
+        bad=$((bad+1))
+    fi
+done
+
+say "display-manager points at greetd, not a stray sddm"
+dm=$(readlink -f "$ROOT/etc/systemd/system/display-manager.service" 2>/dev/null || true)
+case "$dm" in
+    *greetd.service) echo "  ok       display-manager -> $(basename "$dm")" ;;
+    '') echo "  MISSING  display-manager alias"; bad=$((bad+1)) ;;
+    *)  echo "  WRONG    display-manager -> $dm"; bad=$((bad+1)) ;;
+esac
+
+# Environment= from the unit and its drop-ins: without it, ldd cannot see the
+# LD_LIBRARY_PATH that the unit itself sets (fprintd needs /usr/local/nura/lib).
+unit_env() {
+    { grep -h '^Environment=' "$1" 2>/dev/null
+      cat "$ROOT/etc/systemd/system/$2"/*.conf 2>/dev/null | grep '^Environment=' || true
+    } | sed 's/^Environment=//' | tr '\n' ' '
+}
+
+check_one() {
+    exe=$1; unit=$2; envs=$3
+    if [ ! -x "$ROOT$exe" ]; then
+        printf '  MISSING EXEC   %-40s (%s)\n' "$exe" "$unit"
+        bad=$((bad+1)); return
+    fi
+    # follow a shell wrapper to what it really runs
+    tgt=$(sed -n 's/^[[:space:]]*exec[[:space:]][[:space:]]*\(\/[^[:space:]]*\).*/\1/p' "$ROOT$exe" 2>/dev/null | tail -1)
+    if [ -n "$tgt" ]; then
+        if [ ! -x "$ROOT$tgt" ]; then
+            printf '  MISSING TARGET %-40s (exec of %s in %s)\n' "$tgt" "$exe" "$unit"
+            bad=$((bad+1)); return
+        fi
+        exe=$tgt
+    fi
+    out=$(chroot_run "$ROOT" env $envs ldd "$exe" 2>&1 || true)
+    if printf '%s\n' "$out" | grep -q 'not found'; then
+        printf '%s\n' "$out" | grep 'not found' | sed "s|^|  UNRESOLVED     ($exe) |"
+        bad=$((bad+1))
+    fi
+}
+
+say "ExecStart closure"
+for u in greetd.service ssh.service hexagonrpcd-sdsp.service iio-sensor-proxy.service \
+         modem-wakeup-off.service 81voltd.service sdx55-callaudio.service \
+         dsp-firmware.service sdx55-firmware.service ois-gyro.service \
+         rtc-keep-clock.service slpi-guard.service ModemManager.service \
+         NetworkManager.service bluetooth.service fprintd.service \
+         qsee-supplicant.service qsee-app-loader@.service; do
+    uf=""
+    for f in "$ROOT/etc/systemd/system/$u" "$ROOT/usr/lib/systemd/system/$u"; do
+        [ -f "$f" ] && { uf=$f; break; }
+    done
+    if [ -z "$uf" ]; then
+        printf '  MISSING UNIT   %s\n' "$u"
+        bad=$((bad+1))
+        continue
+    fi
+    envs=$(unit_env "$uf" "$u")
+    for exe in $(awk -F= '/^ExecStart=/{print $2}' "$uf" | awk '{print $1}' | grep '^/' | sed 's/^-//'); do
+        check_one "$exe" "$u" "$envs"
+    done
+done
+
+echo
+echo "  problems: $bad"
+[ "$bad" -eq 0 ] || die "closure is not satisfied — do not ship or boot this rootfs"
+say "closure clean"
