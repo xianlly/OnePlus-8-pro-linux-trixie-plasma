@@ -99,6 +99,23 @@ against the reason they fail here:
 the first boot may extract firmware from the Android partitions and reboot once.
 That is the port's design, not a defect.
 
+## Snapshot
+
+| item | value |
+|---|---|
+| file | `plasma-clean-20261213.tar.zst` |
+| location | `D:\oneplus8pro-snapshots\Plasma-Clean-2026-12-13\` and `/srv/build/` on the device |
+| size | 1,753,380,803 B (1.7 GiB) |
+| sha256 | `e5c92fcb871e2082b7afd837d2e8e2de75d61ba77cbc7b573e64d1997ef588b3` |
+| uncompressed | 4,545,863,680 B, 116,931 entries |
+| integrity | `zstd -t` OK; hash recomputed independently on the PC and identical |
+
+Excluded (contents only, directories kept): `/proc`, `/sys`, `/run`, `/tmp`,
+`/var/log/journal`, `/var/cache/apt/archives`. All rebuild on boot.
+
+Restore: `zstd -dc plasma-clean-20261213.tar.zst | tar -C /mnt -xpf -` from a
+rescue environment, never over a root you are currently running from.
+
 ## What is still unproven
 
 - **Everything that needs the hardware**: kwin taking DRM, touch, audio,
