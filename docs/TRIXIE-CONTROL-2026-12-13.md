@@ -135,7 +135,10 @@ Booting back into Phosh (forky) settles where the problem is not:
 ModemManager: state: connected   power state: on   access tech: 5gnr
               packet service state: attached
 nmcli:        CTNET:qrtr3:activated
+address:      10.3.216.78/30 on qmapmux0.0
 ```
+
+(IP captured after the reboot on 2026-12-13 23:3x.)
 
 So the modem, the SIM and the carrier are fine, and forky's ModemManager 1.24.2
 plus NetworkManager 1.58 do bring the data call up. The trixie gap is therefore
