@@ -9,14 +9,24 @@ need_root
 
 MIRROR_HOST=${MIRROR_HOST:-mirrors.ustc.edu.cn}
 MIRROR=${MIRROR:-https://${MIRROR_HOST}/debian/}
+SUITE=${SUITE:-forky}
 
-say "apt sources: $MIRROR"
+say "apt sources: $MIRROR ($SUITE)"
 cat > "$ROOT/etc/apt/sources.list" <<EOF
-deb ${MIRROR} forky main contrib non-free-firmware
-deb ${MIRROR} forky-updates main contrib non-free-firmware
-deb ${MIRROR} forky-backports main contrib non-free-firmware
-# security: testing is covered by the main suite until forky gets its own
+deb ${MIRROR} ${SUITE} main contrib non-free-firmware
+deb ${MIRROR} ${SUITE}-updates main contrib non-free-firmware
+deb ${MIRROR} ${SUITE}-backports main contrib non-free-firmware
 EOF
+# Stable suites have their own security archive; testing is covered by the main
+# suite until it becomes stable.
+case "$SUITE" in
+    trixie|bookworm|bullseye)
+        echo "deb http://security.debian.org/debian-security ${SUITE}-security main contrib non-free-firmware" \
+            >> "$ROOT/etc/apt/sources.list" ;;
+    *)
+        echo "# security: testing is covered by the main suite until ${SUITE} gets its own" \
+            >> "$ROOT/etc/apt/sources.list" ;;
+esac
 cat "$ROOT/etc/apt/sources.list"
 
 say "apt tuning (IPv4 only, parallel-ish fetching, no translation downloads)"
