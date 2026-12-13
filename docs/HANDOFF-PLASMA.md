@@ -25,7 +25,7 @@ Plasma Mobile 6.7.4（Debian forky 版本）存在 **【上游阻塞】** ——
 
 | 项 | 值 |
 |---|---|
-| SSH | `ssh forkyroot` → `root@192.168.58.26`（WSL 内密钥登录，免密） |
+| SSH | `ssh forkyroot` → `root@<device-lan-ip>`（WSL 内密钥登录，免密） |
 | 系统 | Debian forky/sid + Mobian 源（`PRETTY_NAME` 见 `os-release`） |
 | 内核 | `7.2.0`（另有 `7.2.0-instantnoodlep` 模块树） |
 | 根分区 | `/dev/sda23`，ext4，UUID `53435945-dd1f-442b-aa82-a0991c92c96f`，217G（12G 已用 / 196G 空闲） |
@@ -33,7 +33,7 @@ Plasma Mobile 6.7.4（Debian forky 版本）存在 **【上游阻塞】** ——
 | Plasma 残留 | 1 个 plasma 包 + 16 个 libkf6（被其他软件依赖），不影响使用 |
 | 输入法 | stevia + uim 单栈，输入源 `[('xkb','us'),('ibus','uim:cn')]`，拼音可用（仅单字） |
 | 硬件服务 | `hexagonrpcd-sdsp` / `iio-sensor-proxy` / `81voltd` / `qsee-supplicant` 均 active |
-| 网络 | Wi-Fi `wlp1s0 192.168.58.26/24`；移动数据 `qmapmux0.1`（IMS APN 为 IPv6-only） |
+| 网络 | Wi-Fi `wlp1s0 <device-lan-ip>/24`；移动数据 `qmapmux0.1`（IMS APN 为 IPv6-only） |
 | 用户 | `mobian` uid 1000；root 密码与旧系统一致 |
 
 **注意**：手机默认路由曾出现"移动数据优先于 Wi-Fi"（metric 1050 vs 20600）导致构建流量走 5G、且 IPv6 路径会卡死下载。已通过 `nmcli connection modify CTNET ipv4.route-metric 30000` + `/etc/hosts` 固定镜像 IPv4 解决。新会话若重新构建，需先确认 `ip route show default` 里 Wi-Fi 优先。
@@ -244,7 +244,7 @@ systemctl -M trial --failed
 5. 长任务定期给进度表。
 
 【现状（已验证，勿重复探索）】
-- ssh forkyroot → 192.168.58.26；内核 7.2.0；根分区 /dev/sda23，UUID 53435945-dd1f-442b-aa82-a0991c92c96f；12G/196G。
+- ssh forkyroot → <device-lan-ip>；内核 7.2.0；根分区 /dev/sda23，UUID 53435945-dd1f-442b-aa82-a0991c92c96f；12G/196G。
 - 当前是纯 Phosh（唯一会话 phosh.desktop），硬件全部正常，中文拼音可用（uim，仅单字）。
 - 仓库：D:\oneplus8pro-snapshots\repo\oneplus8pro-forky（119 文件，HEAD 95a0ed1）。
 - 备份：forky-pre-plasma.tar.zst（4.04G，sha256 1a216d8f…）、rescue3.img（已验证可救机）。

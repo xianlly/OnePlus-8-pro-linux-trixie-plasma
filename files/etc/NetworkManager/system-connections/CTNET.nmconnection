@@ -7,7 +7,7 @@ timestamp=1797127548
 [gsm]
 apn=ctnet
 home-only=true
-password=vnet.mobi
+password=REDACTED
 sim-id=<YOUR_SIM_IMSI>
 username=ctnet@mycdma.cn
 
