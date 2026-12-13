@@ -45,6 +45,19 @@ the build scripts yet:
 - clock set by hand (the image has no time daemon — fixed in the build since);
 - apt sources switched to http (the image default is now http too).
 
+## Snapshot of this state
+
+| item | value |
+|---|---|
+| file | `plasma-desktop-20261213.tar.zst` |
+| location | `D:\oneplus8pro-snapshots\Plasma-Desktop-2026-12-13\` |
+| size | 2,176,074,282 B (2.0 GiB), source 5.6 GiB, 1411 packages |
+| sha256 | `2bd7f817df4180c527ff1643991e371de1e0da9815c3a90c20a39a7174b44871` |
+| verification | `sha256sum -c` OK on the PC copy |
+
+It contains the live NetworkManager profiles (Wi-Fi PSK, APN password) — do not
+publish it as it stands.
+
 ## Still open
 
 1. The mobile shell (upstream `LockscreenOverlay` + plasmashell SIGSEGV).
