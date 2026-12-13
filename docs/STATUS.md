@@ -54,3 +54,19 @@ modem wakeup nodes          = mhi0, mhi1, 0002:01:00.0  ->  power/wakeup = disab
 `apply/90-verify.sh` runs all of the above and prints PASS/FAIL per item.
 The raw dumps this table was built from are in [`../meta/`](../meta)
 (`system.txt` = kernel/cmdline/units/versions, `packages.tsv` = full package list).
+
+
+## Chosen configuration: power first
+
+The device is used as a rarely-called phone, so the verified configuration keeps
+the modem's wakeup sources disabled (`modem-wakeup-off.service` enabled). That
+gives real `s2idle` (92 s in a 90 s test) at the cost of incoming calls not
+waking the device. SMS and outgoing calls work normally.
+
+If you want incoming calls instead:
+
+```sh
+sudo systemctl disable --now modem-wakeup-off.service
+```
+
+and expect ~5 s idle windows instead.

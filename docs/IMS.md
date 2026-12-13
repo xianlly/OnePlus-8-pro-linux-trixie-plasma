@@ -118,3 +118,27 @@ Outgoing calls and SMS work either way.
   `gnome-calls` is the dialer.
 - After restarting `ModemManager`, `81voltd` re-establishes the IMS bearer by
   itself; verified.
+
+
+## Verified after a reboot
+
+Everything above was re-checked after a cold boot, with the power-first policy
+below active:
+
+```
+81voltd            enabled / active
+bearer 0           apn: IMS    ipv6      qmapmux0.0   connected
+bearer 1           apn: ctnet  ipv4v6    qmapmux0.1   connected   (data http=204)
+voice interface    present, no calls
+SMS                successfully sent the SMS  ->  state: sent
+sensors            4/4
+failed units       0
+```
+
+**Bearer indices are not stable across boots.** On one boot the IMS bearer was
+`Bearer/1`, on the next it was `Bearer/0` — the modem creates them in whatever
+order it likes. Do not hard-code an index; find the IMS bearer by its APN:
+
+```sh
+for b in 0 1 2; do mmcli -b $b 2>/dev/null | grep -q 'apn: IMS' && echo "IMS bearer = $b"; done
+```
