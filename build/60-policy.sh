@@ -28,6 +28,29 @@ mkdir -p "$ROOT/etc/NetworkManager/system-connections"
 cp -a /etc/NetworkManager/system-connections/. "$ROOT/etc/NetworkManager/system-connections/" 2>/dev/null || true
 chmod 600 "$ROOT"/etc/NetworkManager/system-connections/* 2>/dev/null || true
 
+# CTNET is the mobile-data APN. In this rootfs the modem stays in ModemManager
+# state "enabling / power state off", so every activation attempt dies in the
+# need-auth -> prepare loop within about 2 s (measured 28 attempts per minute),
+# NetworkManager raises a notification for each one, and the mobile shell's
+# notification popups keep re-creating the LockscreenOverlay until every tap on
+# the screen is swallowed (the phone looks booted, the power menu works, nothing
+# can be pressed). Turning auto-connection off stops the loop; mobile data can
+# be brought up by hand once the modem problem is understood. This is the single
+# change that made the shell usable, verified on the device 2026-12-13.
+CTNET="$ROOT/etc/NetworkManager/system-connections/CTNET.nmconnection"
+if [ -f "$CTNET" ]; then
+    if grep -q '^autoconnect=' "$CTNET"; then
+        sed -i 's/^autoconnect=.*/autoconnect=false/' "$CTNET"
+    else
+        awk '/^\[connection\]$/{print; print "autoconnect=false"; next} {print}' "$CTNET" > "$CTNET.tmp"
+        mv "$CTNET.tmp" "$CTNET"
+    fi
+    chmod 600 "$CTNET"
+    echo "  CTNET: autoconnect=false"
+fi
+grep -q '^autoconnect=false' "$CTNET" 2>/dev/null && echo "  CTNET auto-connect disabled (stops the notification storm)" || \
+    warn "CTNET autoconnect not disabled — the notification storm may return"
+
 say "power policy"
 mkdir -p "$ROOT/home/mobian/.config"
 cat > "$ROOT/home/mobian/.config/powerdevilrc" <<'EOF'
