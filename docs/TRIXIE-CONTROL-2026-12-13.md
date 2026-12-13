@@ -74,6 +74,65 @@ does nothing (confirmed by hand). Options:
 3. live without automatic rotation and use the Plasma Mobile "screen rotation"
    quick setting (`/usr/share/plasma/quicksettings/org.kde.plasma.quicksetting.screenrotation`).
 
+## Mobile network: two blockers found, neither is the SIM
+
+The SIM is not the problem — after a clean boot the modem registers on its own:
+
+```
+state: registered   power state: on   access tech: lte, 5gnr
+signal quality: 100%   operator id: 46011   packet service state: attached
+```
+
+(The earlier `lock: sim-pin2` reading is stale; it does not stop registration.)
+
+### 1. `modem-wakeup-off.service` ran at boot and killed the modem (fixed)
+
+The unit was `WantedBy=multi-user.target sleep.target`, so it also ran at boot.
+It disabled the SDX55's PCIe/MHI wakeup, the device fell to
+`runtime_status=suspended`, and every attempt to bring the modem up failed:
+
+```
+mmcli -m 0 --enable -> QMI protocol error (52): 'DeviceNotReady'
+```
+
+`files/etc/systemd/system/modem-wakeup-off.service` is now `WantedBy=sleep.target`
+only, and after a clean boot the modem registers normally.
+
+### 2. trixie's ModemManager cannot use `mhi_net` (workaround applied, data still unverified)
+
+```
+network-manager: failed to connect modem:
+  Unsupported QMI kernel driver for 'net/mhi_hwip0': mhi_net
+```
+
+The message comes from ModemManager's `libmm-plugin-qcom-soc.so`, and the two
+trees differ exactly there:
+
+| | ModemManager | `libmm-plugin-qcom-soc.so` knows `mhi_net` |
+|---|---|---|
+| trixie | 1.24.0-1+deb13u1 (Debian) | **no** |
+| forky | 1.24.2-2 (Nura mhi-net patch) | **yes** |
+
+Stage 30 *tries* to install the patched .deb, but it cannot be installed on
+trixie: `Depends: libc6 (>= 2.42)` while trixie has **glibc 2.41**, so apt
+refuses and the stage's `|| warn` swallows the failure. Carrying just the patched
+`libmm-plugin-qcom-soc.so` across is enough to get past the driver check, but the
+bearer then fails with
+
+```
+couldn't start IPv6 network: QMI protocol error (70): 'InvalidOperation'
+... port qrtr3 timed out 4-6 consecutive times
+```
+
+so mobile data is **not verified**. Next attempt should: boot cleanly, swap only
+the plugin, and try `nmcli connection up CTNET` *once* before touching anything
+else — repeated failed connect attempts appear to push the modem firmware into a
+degraded state (QMI timeouts).
+
+Long-term options: build ModemManager 1.24.2 with the mhi-net patch against
+trixie, or drop the bogus `libc6 (>= 2.42)` dependency from the patched .deb and
+install it properly (the plugin itself links fine against 2.41).
+
 ## What the trixie image still needs
 
 1. **Sensors.** `iio-sensor-proxy` 3.7 restart-loops because `hexagonrpcd` cannot
