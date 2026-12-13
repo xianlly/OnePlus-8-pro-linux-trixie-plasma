@@ -12,4 +12,10 @@ Type=oneshot
 ExecStart=/usr/local/sbin/modem-wakeup-off.sh
 
 [Install]
-WantedBy=multi-user.target sleep.target
+# sleep.target only. With multi-user.target in here the unit also ran at boot,
+# disabled the SDX55's PCIe/MHI wakeup immediately, and the modem went to
+# runtime_status=suspended where ModemManager could no longer bring it up:
+#   mmcli -m 0 --enable -> QMI protocol error (52): 'DeviceNotReady'
+# Measured 2026-12-13 on trixie. Waking is only supposed to be given up when the
+# phone actually suspends.
+WantedBy=sleep.target
