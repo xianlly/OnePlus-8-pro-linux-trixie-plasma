@@ -87,6 +87,26 @@ done
 mkdir -p "$ROOT/usr/libexec/hexagonrpc"
 ln -sf /usr/bin/hexagonrpcd "$ROOT/usr/libexec/hexagonrpc/hexagonrpcd"
 echo "  linked /usr/libexec/hexagonrpc/hexagonrpcd -> /usr/bin/hexagonrpcd"
+
+# iio-sensor-proxy: the SDSP sensors are only reachable through libssc, and
+# trixie's 3.7 is built WITHOUT it (ldd shows libgudev only; libssc2 does not
+# even exist in trixie). Measured on the device 2026-12-13: with 3.7 the proxy
+# restart-loops and net.hadess.SensorProxy never appears; with the host's 3.9
+# plus libssc.so.2 it discovers proximity, ambient_light, accel and rotv.
+# The host (Phosh) runs 3.9 and links cleanly against trixie's glibc 2.41, so
+# copy the pair whenever the package in the root cannot do SSC.
+if ! chroot_run "$ROOT" ldd /usr/libexec/iio-sensor-proxy 2>/dev/null | grep -q libssc; then
+    say "iio-sensor-proxy without libssc -> carrying the host's 3.9 + libssc"
+    for f in /usr/libexec/iio-sensor-proxy /usr/lib/aarch64-linux-gnu/libssc.so.2; do
+        [ -e "$f" ] || die "host has no $f but the root needs it for sensors"
+        mkdir -p "$ROOT$(dirname "$f")"
+        cp -a "$f" "$ROOT$f"
+        echo "  $f"
+    done
+    chroot_run "$ROOT" ldd /usr/libexec/iio-sensor-proxy 2>/dev/null | grep -q libssc \
+        || die "copied iio-sensor-proxy still does not link libssc"
+    echo "  sensor proxy now links libssc"
+fi
 [ -d /usr/local/nura ] || die "host has no /usr/local/nura — stage 35 cannot build the fingerprint runtime"
 
 say "overlay files/ LAST so the validated configuration wins"

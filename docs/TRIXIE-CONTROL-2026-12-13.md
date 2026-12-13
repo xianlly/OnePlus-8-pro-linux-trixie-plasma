@@ -30,6 +30,50 @@ class of bug that makes 6.7.4 unusable simply is not there.
 
 **Conclusion: build the product on trixie, not forky.**
 
+## Sensors: solved, and why 3.7 could never work
+
+trixie's `iio-sensor-proxy` **3.7-3 is built without libssc** — `ldd` shows
+libgudev only, and `libssc2` does not exist in trixie at all. The SDSP sensors
+are only reachable over the SSC protocol, so with 3.7 the proxy restart-looped
+("not a valid switch" over the PMIC ADCs, then exit) and
+`net.hadess.SensorProxy` never appeared.
+
+Fix, verified on the device: carry the host's **3.9** and **libssc.so.2**. The
+forky-built binary links cleanly against trixie's glibc 2.41 (`ldd` resolves every
+dependency) and then:
+
+```
+QRTR node discovered for SSC service
+'registry' sensor available, discovering sensor now
+Discovered 'proximity' (stk_stk2232), 'ambient_light' (tcs3701),
+          'accel' (lsm6dsm), 'rotv' (Rotation Vector)
+```
+
+`HasAccelerometer`, `HasAmbientLight`, `HasProximity` are all true and the proxy
+stays up. Stage 30 now performs this copy whenever the packaged proxy cannot do
+SSC, and stage 62 fails the build if `iio-sensor-proxy` does not link libssc.
+
+Known imperfection: the DSP reports `mount-matrix: all 0` for the accelerometer,
+so the proxy falls back to an identity matrix (it warns about exactly that).
+
+## Auto-rotation is a KWin problem, not a sensor problem
+
+`kwin_wayland` 6.3 in trixie contains **no reference at all** to
+`iio-sensor-proxy`, `net.hadess.SensorProxy` or `AccelerometerOrientation`
+(`grep -a` over the binary), and no plugin does either. Debian's KWin does not
+rotate outputs from the accelerometer. Phosh gets rotation from `phoc`, which is
+why the same sensors rotate the screen on the Phosh system.
+
+`AccelerometerOrientation` therefore stays `"undefined"` and rotating the phone
+does nothing (confirmed by hand). Options:
+
+1. patch KWin the way the Nura port does (it carries an iio fork so KWin sees the
+   accelerometer) — the real fix, real work;
+2. a small userspace daemon that reads `AccelerometerOrientation` and sets the
+   output transform through KWin/kscreen — cheap, but a workaround;
+3. live without automatic rotation and use the Plasma Mobile "screen rotation"
+   quick setting (`/usr/share/plasma/quicksettings/org.kde.plasma.quicksetting.screenrotation`).
+
 ## What the trixie image still needs
 
 1. **Sensors.** `iio-sensor-proxy` 3.7 restart-loops because `hexagonrpcd` cannot

@@ -30,6 +30,14 @@ for p in /usr/local/bin/fprintd-daemon \
     fi
 done
 
+say "sensor proxy can reach the SDSP (libssc)"
+if chroot_run "$ROOT" ldd /usr/libexec/iio-sensor-proxy 2>/dev/null | grep -q libssc; then
+    echo "  ok       /usr/libexec/iio-sensor-proxy links libssc"
+else
+    echo "  BROKEN   iio-sensor-proxy has no libssc — no sensor will ever appear"
+    bad=$((bad+1))
+fi
+
 say "display-manager points at greetd, not a stray sddm"
 dm=$(readlink -f "$ROOT/etc/systemd/system/display-manager.service" 2>/dev/null || true)
 case "$dm" in
