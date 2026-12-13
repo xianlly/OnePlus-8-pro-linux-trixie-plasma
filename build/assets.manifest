@@ -16,7 +16,9 @@ fb690bf929cbde6cbee2518d2a0b4bf3060fae26666304eb5a50b7f76b7e4b40  67240   /lib/l
 eb7addad4f2d045f800b1d96e3ee6d57041faa3152d09f718f56c81473c52bfe  89      /usr/share/dbus-1/system-services/net.reactivated.Fprint.service  Nura harvest, no dpkg owner  YES (files/, stage 30 overlay)
 13c1f316f19b605d27addd9048fd62b8408c33e1a358d7485946be9ebd131a03  17076   /srv/build/debs/81voltd_1.2.0-2np1_arm64.deb   Mobian/Nura port (patch on 81voltd 1.2.0)  no (patched-debs archive)
 ea0d7eaa33a6d541b0268e976ca76dcd1bba84bd0fd4ff8c0b090297eda41a96  975588  /srv/build/debs/modemmanager_1.24.2-2_arm64_mhi-net.deb  mhi-net backport        no (patched-debs archive)
-2a54559a161f9aa39f80f6fe180b4ac8660bc29adc10f07488982499ba44c2f6  8506680 /srv/oneplus-instantnoodlep-support_2026.11.22-7_arm64.deb  Mobian/Nura support package; ships ONLY drop-ins, no binaries (vendor/README.md §1)  no (patched-debs archive)
+2a54559a161f9aa39f80f6fe180b4ac8660bc29adc10f07488982499ba44c2f6  8506680 /srv/build/debs/oneplus-instantnoodlep-support_2026.11.22-7_arm64.deb  Mobian/Nura support package; ships ONLY drop-ins, no binaries (vendor/README.md §1)  no (patched-debs archive; INSTALLED by stage 30)
+a6906ea357a0a852196d590b5620a6e374a2e1f2902ae8d852e72118f7896f91  736     /srv/build/debs/hexagonrpcd_0.5.0_arm64.deb  version stub, owns no files, REQUIRED: the support package Depends hexagonrpcd (>= 0.5.0)  no (patched-debs archive; INSTALLED by stage 30 first)
+3c8636384181226805139c5f728243de6c3929b34a6fe6dd8c520dac18da8b04  115484  /srv/build/debs/alsa-ucm-conf_1.2.16.1-1mobian2_all.deb  Mobian repo.mobian.org (no domestic mirror exists)  no (patched-debs archive; INSTALLED by stage 30)
 
 # NOT shipped on purpose
 # ---------------------------------------------------------------------------
@@ -38,10 +40,26 @@ ea0d7eaa33a6d541b0268e976ca76dcd1bba84bd0fd4ff8c0b090297eda41a96  975588  /srv/b
 #   Unreferenced leftover (audit D11): no /etc/ld-musl-aarch64.path, no rpath, no
 #   unit or LD_LIBRARY_PATH mentions it. NOT carried.
 #
-# /srv/hexagonrpcd_0.5.0_arm64.deb  736 B  a6906ea357a0a852196d590b5620a6e374a2e1f2902ae8d852e72118f7896f91
-#   PLACEHOLDER deb: its own description says "temporary dependency stub for
-#   Mobian image build" and `dpkg -L` lists only "/.". It owns no files and is
-#   NOT the source of /usr/bin/hexagonrpcd (audit D10). Delete it from the archive.
+# /srv/hexagonrpcd_0.5.0_arm64.deb is NOT a duplicate of the stub line above:
+# that 736-byte package is load-bearing. `oneplus-instantnoodlep-support`
+# Depends `hexagonrpcd (>= 0.5.0)` while Debian only has 0.4.0-2, so without the
+# stub the support package cannot be installed at all — and without it there is
+# no device ALSA UCM, no wireplumber profile, no writable sensor registry.
+# Its own description ("temporary dependency stub for Mobian image build") is
+# accurate; `dpkg -L` lists only "/.". The real binary is the musl file copied by
+# stage 30. Audit D10 recommended deleting it; that recommendation was wrong.
+#
+# What the support package provides that files/ does NOT (77 files, found by
+# diffing the .deb against the overlay on 2026-12-13):
+#   usr/share/alsa/ucm2/OnePlus8Pro/{HiFi,DisplayPort}.conf      -> audio
+#   usr/share/alsa/ucm2/conf.d/sm8250/OnePlus 8 Pro.conf         -> audio
+#   etc/wireplumber/wireplumber.conf.d/{60-cameras,61-speaker-s16}.conf
+#   usr/lib/systemd/system/hexagonrpcd-sdsp.service.d/writable-registry.conf
+#   usr/lib/tmpfiles.d/hexagonrpcd-oneplus-instantnoodlep.conf
+#   usr/lib/NetworkManager/conf.d/90-oneplus-instantnoodlep-wifi-mac.conf
+#   etc/systemd/resolved.conf.d/10-dnssec-off.conf
+#   usr/local/bin/pil-squasher, initramfs hooks, droid-juicer config
+# Stage 30 therefore installs the package and asserts these paths afterwards.
 #
 # /lib/firmware  843541340 B total; ath11k alone 66929536. Carried whole by
 # stage 20, which also asserts the modinfo closure.

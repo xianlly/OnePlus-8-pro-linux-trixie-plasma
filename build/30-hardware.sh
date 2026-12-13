@@ -1,55 +1,66 @@
 #!/bin/sh
 # Stage 30: hardware layer.
 #
-# Two rules learned the hard way (audit D3/D4):
-#   * packages that form a runtime stack (network, desktop, IME) keep their
-#     Recommends — dropping them is what removed wpasupplicant and broke WPA;
-#   * the locally built musl binaries that no package owns must be copied
-#     explicitly. The closure check that proves they all resolve lives in stage
-#     62, which runs *after* every copying stage — in stage 30 it could not see
-#     the fingerprint runtime that stage 35 installs.
+# Order matters, and it is the order the working device has:
+#   packages → local .debs → the unowned musl binaries → files/ overlay last,
+# so the validated repository configuration always wins over package copies.
+#
+# Not installed, on purpose:
+#   * Debian `fprintd` / `libfprint-2-2`. Their
+#     net.reactivated.Fprint.service says Exec=/usr/libexec/fprintd and would
+#     replace the Nura one (Exec=/usr/local/bin/fprintd-daemon), starting a
+#     daemon built without the goodixoplus driver — devices enumerate as 0.
+#     `oneplus-instantnoodlep-support` *Recommends* fprintd, so it must be
+#     installed with --no-install-recommends.
+#   * Debian `hexagonrpcd` 0.4.0: the support package Requires >= 0.5.0. The
+#     local musl 0.5.0 build supplies the binary; the 736-byte version stub
+#     supplies the dpkg version that satisfies the dependency.
 set -eu
 . "$(dirname "$0")/lib.sh"
 
 need_root
 [ -d "$ROOT/etc" ] || die "no rootfs at $ROOT"
 
-say "overlay files/ (skip etc/apt: the build sets its own mirror)"
-tar -C "$REPO/files" -cpf - --exclude=./etc/apt --exclude=./etc/locale.conf . \
-    2>/dev/null | tar -C "$ROOT" -xpf - 2>/dev/null
+say "runtime packages (recommends ON — do not add --no-install-recommends here)"
+chroot_run "$ROOT" apt-get install -y \
+    modemmanager network-manager bluetooth bluez \
+    pipewire pipewire-pulse wireplumber \
+    iio-sensor-proxy alsa-ucm-conf alsa-utils 2>&1 | tail -5
 
 say "fastrpc user/group"
 chroot_run "$ROOT" getent group fastrpc >/dev/null || chroot_run "$ROOT" groupadd -r fastrpc
 chroot_run "$ROOT" getent passwd fastrpc >/dev/null || \
     chroot_run "$ROOT" useradd -r -g fastrpc -d /var/lib/fastrpc -s /usr/sbin/nologin fastrpc
 
-say "runtime packages (recommends ON — do not add --no-install-recommends here)"
-# Deliberately NOT installed here: Debian's `fprintd` / `libfprint-2-2`.
-# They ship /usr/share/dbus-1/system-services/net.reactivated.Fprint.service with
-# Exec=/usr/libexec/fprintd, which overwrites the Nura one we need
-# (Exec=/usr/local/bin/fprintd-daemon). D-Bus would then activate a daemon built
-# without the goodixoplus driver and fingerprint devices would enumerate as 0.
-# `libpam-fprintd` drags both of them back in; it is a P4 decision, not P1.
-chroot_run "$ROOT" apt-get install -y \
-    modemmanager network-manager bluetooth bluez \
-    pipewire pipewire-pulse wireplumber \
-    hexagonrpcd iio-sensor-proxy \
-    alsa-ucm-conf alsa-utils 2>&1 | tail -5
-
-say "patched packages"
+say "local packages"
 mkdir -p "$ROOT/tmp/debs"
-for deb in "$DEBS"/81voltd_*.deb "$DEBS"/modemmanager_*mhi-net*.deb; do
-    [ -f "$deb" ] || continue
-    cp -f "$deb" "$ROOT/tmp/debs/"
-    chroot_run "$ROOT" apt-get install -y --allow-downgrades "/tmp/debs/$(basename "$deb")" \
-        2>&1 | tail -2
+install_deb() { # $1 = path on host, $2.. = extra apt args
+    _d=$1; shift
+    [ -f "$_d" ] || die "missing local package: $_d"
+    cp -f "$_d" "$ROOT/tmp/debs/"
+    printf '  installing %s\n' "$(basename "$_d")"
+    chroot_run "$ROOT" apt-get install -y "$@" "/tmp/debs/$(basename "$_d")" 2>&1 | tail -2
+}
+
+# 1. the version stub, so the support package's "hexagonrpcd (>= 0.5.0)" resolves
+install_deb "$DEBS/hexagonrpcd_0.5.0_arm64.deb" --allow-downgrades
+# 2. the two telephony packages
+for d in "$DEBS"/81voltd_*.deb "$DEBS"/modemmanager_*mhi-net*.deb; do
+    [ -f "$d" ] || continue
+    install_deb "$d" --allow-downgrades
 done
+# 3. the device support package: ALSA UCM, wireplumber profiles, sensor registry
+#    drop-in + tmpfiles, stable Wi-Fi MAC, initramfs hooks, device helpers
+install_deb "$DEBS/oneplus-instantnoodlep-support_2026.11.22-7_arm64.deb" \
+    --no-install-recommends --allow-downgrades
+# 4. Mobian's alsa-ucm-conf: the base UCM data the device profile includes
+install_deb "$DEBS/alsa-ucm-conf_1.2.16.1-1mobian2_all.deb" --allow-downgrades
 rm -rf "$ROOT/tmp/debs"
 
 say "locally built binaries no package owns (see build/assets.manifest)"
 for f in /usr/sbin/qsee-supplicant /usr/sbin/qsee-app-loader /usr/bin/hexagonrpcd \
          /usr/local/bin/fprintd-daemon; do
-    [ -e "$f" ] || { warn "missing on this host: $f"; continue; }
+    [ -e "$f" ] || die "missing on this host: $f"
     mkdir -p "$ROOT$(dirname "$f")"
     cp -a "$f" "$ROOT$f"
 done
@@ -57,7 +68,32 @@ for f in /lib/ld-musl-aarch64.so.1 /lib/libc.musl-aarch64.so.1 /lib/libhexagonrp
     [ -e "$f" ] && cp -a "$f" "$ROOT/lib/"
 done
 [ -d /usr/local/nura ] || die "host has no /usr/local/nura — stage 35 cannot build the fingerprint runtime"
-say "  /usr/local/nura is trimmed by stage 35 (build/nura-fprintd.closure)"
+
+say "overlay files/ LAST so the validated configuration wins"
+tar -C "$REPO/files" -cpf - --exclude=./etc/apt --exclude=./etc/locale.conf . \
+    2>/dev/null | tar -C "$ROOT" -xpf - 2>/dev/null
+
+say "assertions: the pieces that were silently missing before"
+must() {
+    if [ -e "$ROOT$1" ]; then printf '  ok   %s\n' "$1"
+    else printf '  MISS %s  (%s)\n' "$1" "$2"; bad=$((bad+1)); fi
+}
+bad=0
+must /usr/share/alsa/ucm2/OnePlus8Pro/HiFi.conf                                   "audio: device UCM"
+must "/usr/share/alsa/ucm2/conf.d/sm8250/OnePlus 8 Pro.conf"                      "audio: UCM mapping"
+must /etc/wireplumber/wireplumber.conf.d/61-oneplus-instantnoodlep-speaker-s16.conf "audio: speaker profile"
+must /etc/wireplumber/wireplumber.conf.d/60-oneplus-instantnoodlep-cameras.conf    "audio: camera profile"
+must /usr/lib/systemd/system/hexagonrpcd-sdsp.service.d/writable-registry.conf    "sensors: writable registry"
+must /usr/lib/tmpfiles.d/hexagonrpcd-oneplus-instantnoodlep.conf                  "sensors: registry tmpfiles"
+must /usr/lib/NetworkManager/conf.d/90-oneplus-instantnoodlep-wifi-mac.conf       "network: stable Wi-Fi MAC"
+must /etc/systemd/resolved.conf.d/10-dnssec-off.conf                              "network: DNSSEC off"
+must /usr/local/bin/pil-squasher                                                  "firmware squasher"
+[ "$bad" -eq 0 ] || die "the support package did not install properly — do not continue"
+
+if chroot_run "$ROOT" dpkg-query -W fprintd >/dev/null 2>&1; then
+    die "Debian fprintd got installed — it would hijack the D-Bus name from the Nura daemon"
+fi
+echo "  ok   Debian fprintd absent (D-Bus name stays with /usr/local/bin/fprintd-daemon)"
 
 say "services"
 for unit in hexagonrpcd-sdsp.service iio-sensor-proxy.service qsee-supplicant.service \

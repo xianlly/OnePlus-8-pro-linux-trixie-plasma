@@ -50,6 +50,16 @@ superseded by the rewritten 20/30 and were removed.
    `not a dynamic executable`, so a check that only greps for `not found` passes
    even when the binary the wrapper `exec`s is missing entirely — which is exactly
    how the fingerprint stack could be absent while the build reported success.
+10. **`oneplus-instantnoodlep-support` must actually be installed**, not just
+    imitated by `files/`. Diffing the .deb against the overlay on 2026-12-13 found
+    77 files the overlay was missing: the device ALSA UCM (`OnePlus8Pro/*`), the
+    wireplumber speaker/camera profiles, the `hexagonrpcd-sdsp` writable-registry
+    drop-in + tmpfiles, the stable Wi-Fi MAC, the DNSSEC-off resolver config and
+    `pil-squasher`. Without it the rootfs boots with no audio.
+    Install it with `--no-install-recommends` (it *Recommends* Debian `fprintd`,
+    which is rule 8) **after** the 736-byte `hexagonrpcd` version stub, because it
+    `Depends: hexagonrpcd (>= 0.5.0)` and Debian only ships 0.4.0-2. Apply
+    `files/` **after** the package so the validated configuration wins.
 
 ## Verifying before touching the device
 
