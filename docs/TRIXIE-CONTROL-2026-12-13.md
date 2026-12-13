@@ -129,6 +129,24 @@ the plugin, and try `nmcli connection up CTNET` *once* before touching anything
 else — repeated failed connect attempts appear to push the modem firmware into a
 degraded state (QMI timeouts).
 
+### Cross-check: the same hardware, same SIM, works on the Phosh system
+
+Booting back into Phosh (forky) settles where the problem is not:
+
+```
+ModemManager: state: connected   power state: on   access tech: 5gnr
+              packet service state: attached
+nmcli:        CTNET:qrtr3:activated
+```
+
+So the modem, the SIM and the carrier are fine, and forky's ModemManager 1.24.2
+plus NetworkManager 1.58 do bring the data call up. The trixie gap is therefore
+the ModemManager **version**, not the plugin alone: the daemon itself handles the
+`mhi_net` net port. The patched .deb refuses to install because of
+`libc6 (>= 2.42)`; that dependency is worth testing with `dpkg -i --force-depends`
+(the plugin links against 2.41 fine, so the version bound may be an artefact of
+the forky build environment) before rebuilding ModemManager for trixie.
+
 Long-term options: build ModemManager 1.24.2 with the mhi-net patch against
 trixie, or drop the bogus `libc6 (>= 2.42)` dependency from the patched .deb and
 install it properly (the plugin itself links fine against 2.41).
