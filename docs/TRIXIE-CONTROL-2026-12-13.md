@@ -56,23 +56,21 @@ SSC, and stage 62 fails the build if `iio-sensor-proxy` does not link libssc.
 Known imperfection: the DSP reports `mount-matrix: all 0` for the accelerometer,
 so the proxy falls back to an identity matrix (it warns about exactly that).
 
-## Auto-rotation is a KWin problem, not a sensor problem
+## Auto-rotation works (an earlier revision of this file got this wrong)
 
-`kwin_wayland` 6.3 in trixie contains **no reference at all** to
-`iio-sensor-proxy`, `net.hadess.SensorProxy` or `AccelerometerOrientation`
-(`grep -a` over the binary), and no plugin does either. Debian's KWin does not
-rotate outputs from the accelerometer. Phosh gets rotation from `phoc`, which is
-why the same sensors rotate the screen on the Phosh system.
+With the sensor proxy working, `AccelerometerOrientation` reads `"normal"` and the
+screen really does rotate when the phone is turned — confirmed on the device by
+hand.
 
-`AccelerometerOrientation` therefore stays `"undefined"` and rotating the phone
-does nothing (confirmed by hand). Options:
+An earlier revision of this file claimed Debian's KWin cannot do it, based on
+`grep -a` over `/usr/bin/kwin_wayland` finding no `iio-sensor-proxy` /
+`AccelerometerOrientation` strings. That check was inconclusive (the support can
+live in a plugin or another `.so`) and the conclusion drawn from it was wrong:
+nothing has to be patched and no rotation daemon has to be written.
 
-1. patch KWin the way the Nura port does (it carries an iio fork so KWin sees the
-   accelerometer) — the real fix, real work;
-2. a small userspace daemon that reads `AccelerometerOrientation` and sets the
-   output transform through KWin/kscreen — cheap, but a workaround;
-3. live without automatic rotation and use the Plasma Mobile "screen rotation"
-   quick setting (`/usr/share/plasma/quicksettings/org.kde.plasma.quicksetting.screenrotation`).
+Known imperfection: the DSP reports `mount-matrix: all 0` for the accelerometer,
+so the proxy falls back to an identity matrix (it warns about exactly that). It
+evidently does not stop rotation from working.
 
 ## Mobile network: two blockers found, neither is the SIM
 
