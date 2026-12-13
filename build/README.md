@@ -1,69 +1,62 @@
-# Building a clean forky + Plasma Mobile rootfs
+# Building a clean forky rootfs (Phosh or Plasma)
 
-The running system grew by layering Plasma on top of an installed Phosh image.
-That works for experiments but inherits every conflict we hit (two input method
-stacks, phrog's greeter, Phosh packages). This directory builds a **clean**
-rootfs from scratch on the device itself (arm64 native, no qemu).
-
-## Why build on the device
-
-- native arm64: `debootstrap` runs at full speed, no emulation
-- the hardware is right there: firmware, kernel modules and the vendor trees can
-  be copied from the running system
-- 192 GB free on `/`
-
-## Layout
-
-```
-/srv/build/
-  root/            the rootfs being built (chroot target)
-  debs/            patched packages (81voltd, ModemManager with mhi-net)
-  logs/            one log per stage
-```
+Built natively on the device (arm64, no qemu). Every stage works on `$ROOT`,
+never on the running system.
 
 ## Stages
 
-| Stage | Script | What it does | Status |
+| Stage | File | Purpose | State |
 |---|---|---|---|
-| 10 | `10-bootstrap.sh` | `debootstrap --variant=minbase forky`, arm64, TUNA mirror | running |
-| 20 | `20-kernel-firmware.sh` | kernel modules, `/usr/share/qcom` vendor tree, firmware path | pending |
-| 30 | `30-hardware.sh` | repo `files/` overlay, fastrpc user, udev rules, fingerprint TEE units, `81voltd`, patched ModemManager | pending |
-| 40 | `40-desktop.sh` | Plasma Mobile + kwin + PipeWire, greetd session | pending |
-| 50 | `50-ime-locale.sh` | zh_CN locale, fcitx5 + Chinese addons (has phrases, unlike uim), fonts | pending |
-| 60 | `60-policy.sh` | power-first sleep policy, service enable/disable matrix | pending |
-| 90 | `90-package.sh` | `tar.zst` + optional ext4 image with a fixed UUID | pending |
+| 10 | `10-bootstrap.sh` | debootstrap forky/sid minbase (forky, `--variant=minbase`, 364M) | working |
+| 15 | `15-base-config.sh` | mirror, IPv4 pinning, hostname, fstab, locale skeleton | working |
+| 20 | `20-kernel-firmware.sh` | kernel modules, **whole** `/lib/firmware`, `/usr/share/qcom`, `modinfo` closure check | working |
+| 30 | `30-hardware.sh` | `files/` overlay, fastrpc, runtime packages (recommends **on**), patched debs, musl binaries, ExecStart+ldd closure | working |
+| 40 | `40-desktop.sh` | Plasma + greetd, `vt=7`, desktop shell first, `~/.config` ownership | working |
+| 50 | `50-ime-locale.sh` | zh_CN locale, fcitx5 + Chinese addons | working |
+| 60 | `60-policy.sh` | openssh **with host keys**, network profiles, power policy | working |
+| 61 | `61-enable-units.sh` | enable units via `chroot_run` (bare chroot silently fails) | working |
+| 90 | `90-switch.sh` | switch `/` to the new tree (see the warning below) | do not use yet |
+| — | `lib.sh` | helpers: `chroot_run`, `copy_tree`, `copy_contents` | — |
+| — | `assets.manifest` | hashes of everything no package owns | — |
 
-Each stage runs inside the new root with `chroot`, never against the live
-system, and each one checks its own result before moving on.
+`21-*` and `31-*` were one-off repair scripts from the first attempt; they are
+superseded by the rewritten 20/30 and were removed.
 
-## How it will be booted (and rolled back)
+## Rules learned from failures
 
-The build stays on the same filesystem as `/`, so the filesystem UUID does not
-change and the existing boot image keeps working. Switching is a directory swap
-(the same method used for the M1 → forky migration):
+1. **Firmware**: never hand-pick directories. `ath11k` lives at the top level.
+2. **Recommends**: network/desktop/IME stacks need them. `wpasupplicant` is a
+   Recommends of `network-manager`; dropping it breaks every WPA network.
+3. **Locally built binaries**: they have no dpkg owner (`qsee-*`,
+   `goodix-fp-overlay`, `hexagonrpcd`). Check every `ExecStart=` path and run
+   `ldd` on it.
+4. **SSH keys**: `ssh-keygen -A` is mandatory, otherwise the device has network
+   but no way in.
+5. **`systemctl enable`** in a bare chroot fails silently; use `chroot_run`
+   (mounts /proc) or `systemctl --root=`.
+6. **greetd** has only `Alias=display-manager.service`; "enabled" means that
+   symlink exists, not a `*.wants` entry.
+7. **Plasma Mobile 6.7.4** cannot be the default session: `LockscreenOverlay`
+   re-creates a full-screen overlay and swallows taps. Use `plasma.desktop`.
 
-1. boot the device into a known-good state
-2. move the current top-level directories aside (`/mnt/old-root`)
-3. move the new tree into place
-4. reboot — `root=UUID=53435945-…` still points at the same filesystem
+## Verifying before touching the device
 
-Rollback is the same operation in reverse, plus the pre-Plasma snapshot
-(`forky-pre-plasma.tar.zst`) as the last resort.
+```sh
+nohup systemd-nspawn -D "$ROOT" --boot --machine=trial --private-network >/tmp/n.log 2>&1 &
+sleep 40
+systemctl -M trial is-system-running
+systemctl -M trial --failed
+```
 
-## What "our results" means concretely
+`--private-network` is required: without it the container's sshd fights the
+host's sshd for port 22 and `ssh.service` always fails.
 
-Everything already validated on this device goes in, not as manual steps but as
-files in the repository:
+Expected noise inside a container: `greetd` (`unable to lock pages: EPERM`),
+`hexagonrpcd-sdsp` (no `/dev/fastrpc-sdsp`), `iio-sensor-proxy`, `81voltd`,
+`systemd-remount-fs`.
 
-- **sensors**: `hexagonrpcd-sdsp`, `iio-sensor-proxy` 3.9, the 716-file
-  `/usr/share/qcom` registry, `fastrpc` user + udev rule
-- **fingerprint**: `qsee-supplicant` + `qsee-app-loader@gfp9608` (TA in QSEE),
-  `fprintd` left D-Bus activated
-- **telephony**: `81voltd` (answers QMI IMSD 770) + ModemManager built with
-  mhi-net so QMAP traffic is not lost
-- **sleep**: `s2idle` only, `modem-wakeup-off` to stop the SDX55 PCIe wake storm
-- **camera**: `ak7375` ramp parameters
-- **Chinese input**: fcitx5 + `fcitx5-chinese-addons` — which, unlike uim on
-  Phosh, has a phrase dictionary and prediction
-- **locale**: zh_CN generated properly (`locale.gen` was shipped empty on the
-  old image)
+## Switching
+
+`90-switch.sh` swaps the live root for the new tree. **Do not run it while the
+device is only reachable over the network**: a missing file there means no shell
+to fix it. Boot the candidate through a `fastboot boot` trial image first.
