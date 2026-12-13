@@ -1,0 +1,21 @@
+# Everything here targets Linux (the phone). Force LF in the repository *and*
+# in the working tree, on every platform: a CRLF shell script fails on the
+# device with "Syntax error: end of file unexpected", and the build copies these
+# files verbatim. Windows checkouts used to arrive as CRLF because core.autocrlf
+# was on.
+* text=auto eol=lf
+*.sh text eol=lf
+*.qml text eol=lf
+*.js text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.conf text eol=lf
+*.service text eol=lf
+*.timer text eol=lf
+*.policy text eol=lf
+*.rules text eol=lf
+*.nmconnection text eol=lf
+*.json text eol=lf
+*.list text eol=lf
+*.manifest text eol=lf
+*.closure text eol=lf
