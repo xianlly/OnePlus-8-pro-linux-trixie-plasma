@@ -21,6 +21,10 @@ set -eu
 need_root
 [ -d "$ROOT/etc" ] || die "no rootfs at $ROOT"
 
+say "repair a half-configured state left by an interrupted earlier run"
+chroot_run "$ROOT" dpkg --force-confnew --configure -a 2>&1 | tail -3 || true
+chroot_run "$ROOT" dpkg --audit 2>&1 | tail -3 | sed 's/^/  /' || true
+
 say "runtime packages (recommends ON — do not add --no-install-recommends here)"
 chroot_run "$ROOT" apt-get install -y \
     modemmanager network-manager bluetooth bluez \
@@ -39,7 +43,14 @@ install_deb() { # $1 = path on host, $2.. = extra apt args
     [ -f "$_d" ] || die "missing local package: $_d"
     cp -f "$_d" "$ROOT/tmp/debs/"
     printf '  installing %s\n' "$(basename "$_d")"
-    chroot_run "$ROOT" apt-get install -y "$@" "/tmp/debs/$(basename "$_d")" 2>&1 | tail -2
+    # --force-confnew: these packages ship as conffiles some of the exact files
+    # files/ also carries (ak7375.conf, the qsee drop-ins …). Without it dpkg asks
+    # "File on system created locally / File also in package" and dies on EOF in a
+    # non-interactive chroot. The package version lands first; files/ is overlaid
+    # afterwards and wins, which is the order the working device has.
+    chroot_run "$ROOT" apt-get install -y \
+        -o Dpkg::Options::=--force-confnew -o Dpkg::Options::=--force-confdef \
+        "$@" "/tmp/debs/$(basename "$_d")" 2>&1 | tail -2
 }
 
 # 1. the version stub, so the support package's "hexagonrpcd (>= 0.5.0)" resolves
@@ -90,7 +101,10 @@ must /etc/systemd/resolved.conf.d/10-dnssec-off.conf                            
 must /usr/local/bin/pil-squasher                                                  "firmware squasher"
 [ "$bad" -eq 0 ] || die "the support package did not install properly — do not continue"
 
-if chroot_run "$ROOT" dpkg-query -W fprintd >/dev/null 2>&1; then
+# dpkg-query -W succeeds even for "unknown ok not-installed", so test the status,
+# not the exit code.
+fstat=$(chroot_run "$ROOT" dpkg-query -W -f='${Status}' fprintd 2>/dev/null || true)
+if [ "$fstat" = "install ok installed" ]; then
     die "Debian fprintd got installed — it would hijack the D-Bus name from the Nura daemon"
 fi
 echo "  ok   Debian fprintd absent (D-Bus name stays with /usr/local/bin/fprintd-daemon)"
