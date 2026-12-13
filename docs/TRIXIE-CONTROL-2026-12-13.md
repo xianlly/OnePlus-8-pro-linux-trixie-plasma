@@ -56,6 +56,18 @@ Sink *内置音频 Speaker playback* and source *Stereo Microphones* are present
 `pw-play bell.oga` / `complete.oga` play without error. Volume keys and the
 touch screen work.
 
+## Snapshot
+
+| item | value |
+|---|---|
+| file | `trixie-plasma-mobile-20261213.tar.zst` |
+| location | `D:\oneplus8pro-snapshots\Plasma-Trixie-2026-12-13\` |
+| size | 2,156,597,267 B (2.0 GiB) |
+| sha256 | `261955d5a5185204381d58cbd2ce6f0f2443c4589e3ebf93fcf2668bf82f29a4` |
+| verification | `sha256sum -c` OK on the PC copy |
+
+Contains the live Wi-Fi credentials — do not publish as it stands.
+
 ## Where things are now
 
 - `/new-root` = the trixie image (running, usable);
