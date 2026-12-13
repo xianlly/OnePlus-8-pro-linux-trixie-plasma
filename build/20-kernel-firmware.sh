@@ -31,18 +31,51 @@ for k in $(ls "$ROOT/lib/modules" 2>/dev/null); do
     chroot_run "$ROOT" depmod -a "$k" 2>&1 | tail -1 || warn "depmod $k failed"
 done
 
-say "firmware closure: every file a module asks for must exist"
+say "firmware closure: what this device has, the new root must have too"
+# Two things a naive "-e $ROOT/lib/firmware/$fw" gets wrong (measured on 2026-12-13):
+#   * modules ask for paths with wildcards — ath11k/QCA6390/hw2.0/* — so a plain
+#     existence test reports a false miss for a directory that has 3 files;
+#   * 69 of the 71 distinct firmware names requested by *all* modules belong to
+#     hardware this phone does not have (rtl_bt, intel, renesas_usb_fw …). They
+#     are absent on the running device too, so a blanket assertion can never pass.
+# The rule that actually catches copy bugs: if the host has the file, the new
+# root must have it. Firmware the host lacks is not our problem.
+fwlist=$(mktemp)
+find "$ROOT/lib/modules" -name '*.ko*' 2>/dev/null | while read -r m; do
+    modinfo -F firmware "$m" 2>/dev/null
+done | sort -u > "$fwlist"
+
 missing=0
-for m in $(find "$ROOT/lib/modules" -name '*.ko*' 2>/dev/null); do
-    for fw in $(modinfo -F firmware "$m" 2>/dev/null); do
-        [ -z "$fw" ] && continue
-        if [ ! -e "$ROOT/lib/firmware/$fw" ] && [ ! -e "$ROOT/usr/share/qcom/$fw" ]; then
-            echo "  MISSING $fw  (asked by $(basename "$m"))"
-            missing=$((missing+1))
-        fi
-    done
-done
-echo "  missing firmware files: $missing"
+nofile=0
+while IFS= read -r fw; do
+    [ -z "$fw" ] && continue
+    case "$fw" in
+        *'*'*)
+            for f in /lib/firmware/$fw; do
+                [ -e "$f" ] || continue
+                rel=${f#/lib/firmware/}
+                if [ ! -e "$ROOT/lib/firmware/$rel" ]; then
+                    echo "  MISSING $rel"
+                    missing=$((missing+1))
+                fi
+            done
+            continue
+            ;;
+    esac
+    if [ ! -e "/lib/firmware/$fw" ] && [ ! -e "/usr/share/qcom/$fw" ]; then
+        nofile=$((nofile+1))
+        continue
+    fi
+    if [ ! -e "$ROOT/lib/firmware/$fw" ] && [ ! -e "$ROOT/usr/share/qcom/$fw" ]; then
+        echo "  MISSING $fw"
+        missing=$((missing+1))
+    fi
+done < "$fwlist"
+requested=$(wc -l < "$fwlist")
+rm -f "$fwlist"
+echo "  requested distinct names:                  $requested"
+echo "  absent here too (hardware we do not have): $nofile"
+echo "  present on host but MISSING in the root:   $missing"
 [ "$missing" -eq 0 ] || die "firmware closure is not satisfied — do not ship this rootfs"
 
 say "done"
