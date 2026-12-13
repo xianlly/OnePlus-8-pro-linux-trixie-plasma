@@ -1,7 +1,11 @@
 [Unit]
 Description=Keep SDX55 PCIe/MHI from aborting s2idle
 Before=sleep.target
-After=mhi_pci_generic 2>/dev/null
+# There used to be "After=mhi_pci_generic 2>/dev/null" here: a shell redirect had
+# been pasted into the unit file, so systemd rejected the line
+# ("Failed to add dependency on mhi_pci_generic/2>/dev/null") and the ordering was
+# silently ignored. mhi_pci_generic is a module, not a unit; the ordering that
+# matters is Before=sleep.target.
 
 [Service]
 Type=oneshot

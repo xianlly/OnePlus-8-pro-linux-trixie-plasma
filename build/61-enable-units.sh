@@ -10,9 +10,13 @@ say "enable"
 for unit in greetd.service bluetooth.service 81voltd.service \
             hexagonrpcd-sdsp.service iio-sensor-proxy.service \
             qsee-supplicant.service NetworkManager.service ModemManager.service \
-            ssh.service modem-wakeup-off.service; do
+            ssh.service modem-wakeup-off.service \
+            mobile-shell-restart.timer; do
     chroot_run "$ROOT" systemctl enable "$unit" 2>&1 | grep -E 'Created symlink|Failed|No such' | sed 's/^/  /' || true
 done
+# oneplus-ota-fetch blocks multi-user.target (see stage 30); make sure a package
+# postinst did not enable it again.
+chroot_run "$ROOT" systemctl disable oneplus-ota-fetch.service 2>&1 | grep -E 'Removed|Failed' | sed 's/^/  /' || true
 
 say "verify: unit files present and wanted"
 for unit in greetd bluetooth 81voltd hexagonrpcd-sdsp iio-sensor-proxy qsee-supplicant NetworkManager ModemManager ssh modem-wakeup-off; do
@@ -22,6 +26,10 @@ for unit in greetd bluetooth 81voltd hexagonrpcd-sdsp iio-sensor-proxy qsee-supp
         "$([ -n "$file" ] && echo yes || echo NO)" \
         "$([ -n "$link" ] && echo yes || echo NO)"
 done
+printf '  %-22s %s\n' mobile-shell-restart.timer \
+    "$([ -e "$ROOT/etc/systemd/system/timers.target.wants/mobile-shell-restart.timer" ] && echo "wanted=yes" || echo "wanted=NO")"
+printf '  %-22s %s\n' oneplus-ota-fetch \
+    "$([ -e "$ROOT/etc/systemd/system/multi-user.target.wants/oneplus-ota-fetch.service" ] && echo "STILL ENABLED" || echo "disabled=yes")"
 
 say "default target"
 chroot_run "$ROOT" systemctl get-default 2>&1 | sed 's/^/  /'

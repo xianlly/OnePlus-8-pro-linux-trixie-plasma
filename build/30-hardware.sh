@@ -146,4 +146,15 @@ for unit in hexagonrpcd-sdsp.service iio-sensor-proxy.service qsee-supplicant.se
 done
 chroot_run "$ROOT" systemctl disable fprintd.service 2>/dev/null || true
 
+# oneplus-ota-fetch (enabled by the support package's postinst) is Type=oneshot
+# with TimeoutStartUSec=infinity and WantedBy=multi-user.target: it downloads
+# ~40 MB from the OnePlus OTA server before multi-user.target can be reached, so
+# everything wanted by multi-user.target *and* graphical.target stays queued.
+# Measured on the device 2026-12-13: both targets were still "inactive" minutes
+# after boot, and a unit ordered after graphical.target never ran at all.
+# Its outputs are already in this image (sensor tree = 716 files, gfp9608.mbn,
+# dsp/sdsp); only the acdb voice calibration is missing, so the fetch stays
+# available by hand: `systemctl start oneplus-ota-fetch`.
+chroot_run "$ROOT" systemctl disable oneplus-ota-fetch.service 2>/dev/null || true
+
 say "done"

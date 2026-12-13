@@ -1,0 +1,23 @@
+[Unit]
+Description=Restart the Plasma Mobile shell once after boot
+# Measured on the OnePlus 8 Pro 2026-12-13. On the shell's first start it logs
+#
+#   raiselockscreenplugin: Unable to set overlay: unable to get wayland window
+#   raiselockscreenplugin: Unable to raise overlay: window is not initialized
+#                          for lockscreen overlaying, trying anyway...
+#   raiselockscreenplugin: Attempting to raise overlay: ActionDrawerWindow(...) false
+#
+# and the leftover full-screen layer swallows every tap: the phone looks booted
+# (power menu works, volume keys beep) but nothing on screen can be pressed.
+# One lock/unlock cycle, or one restart of the shell, clears it. The lock/unlock
+# cycle cannot be automated — org.freedesktop.ScreenSaver.SetActive(false) is
+# refused (returns false, a PIN is required) — so the shell is restarted once.
+#
+# Bound to a timer instead of to graphical.target on purpose: on this device
+# multi-user.target and graphical.target stay inactive until a hanging oneshot
+# (oneplus-ota-fetch) finishes, so a target-bound unit would never run. Stage 30
+# now disables that unit, but the timer does not depend on either being reached.
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'runuser -u mobian -- env XDG_RUNTIME_DIR=/run/user/1000 systemctl --user restart plasma-plasmashell'

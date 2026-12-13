@@ -19,6 +19,30 @@ chroot_run "$ROOT" chown -R 1000:1000 /home/mobian
 mkdir -p "$ROOT/home/mobian/.config"
 chroot_run "$ROOT" chown -R 1000:1000 /home/mobian/.config
 chroot_run "$ROOT" chmod 700 /home/mobian/.config
+say "shell defaults that must be in place before the first boot"
+# Two settings, for two measured reasons (OnePlus 8 Pro, 2026-12-13):
+#
+#  * wizardRun=true: the restart timer (mobile-shell-restart.timer, 25 s after
+#    boot) would kill the first-run wizard in the middle. The wizard also ends
+#    with the shell locking itself, which is the state in which the upstream
+#    LockscreenOverlay bug swallows every tap. Skipping it is both safer and
+#    avoids that transition.
+#  * Autolock/LockOnStartup off: so the shell is not sitting on the lock screen
+#    when the restart timer fires — a restart while locked does not clear the
+#    overlay. Locking with the power button still works.
+# Neither of these alone fixes the tap bug; the restart does that.
+cat > "$ROOT/home/mobian/.config/kscreenlockerrc" <<'EOF'
+[Daemon]
+Autolock=false
+LockOnStartup=false
+Timeout=0
+EOF
+cat > "$ROOT/home/mobian/.config/plasmamobilerc" <<'EOF'
+[InitialStart]
+wizardRun=true
+EOF
+chmod 644 "$ROOT/home/mobian/.config/kscreenlockerrc" "$ROOT/home/mobian/.config/plasmamobilerc"
+chroot_run "$ROOT" chown 1000:1000 /home/mobian/.config/kscreenlockerrc /home/mobian/.config/plasmamobilerc
 
 say "Plasma (no SDDM)"
 chroot_run "$ROOT" apt-get install -y plasma-mobile plasma-workspace kwin-wayland \
@@ -26,17 +50,32 @@ chroot_run "$ROOT" apt-get install -y plasma-mobile plasma-workspace kwin-waylan
     fonts-noto-cjk greetd tuigreet 2>&1 | tail -5
 chroot_run "$ROOT" dpkg-query -W -f='  sddm: ${Status}\n' sddm 2>/dev/null || echo "  sddm: not installed (good)"
 
+say "drop the session that cannot work here"
+# plasma.desktop starts plasmashell with corona "org.kde.plasma.desktop", which
+# lives in the plasma-desktop package. Without it plasmashell logs
+#   starting invalid corona "org.kde.plasma.desktop"
+# and exits 1 in a restart loop -> a black screen with a working compositor.
+# Verified on the device 2026-12-13. Either install plasma-desktop (464 extra
+# packages) or do not offer the session; this build does the latter, so the
+# greeter cannot lead anyone into a black screen.
+[ -f "$ROOT/usr/share/wayland-sessions/plasma.desktop" ] && \
+    mv "$ROOT/usr/share/wayland-sessions/plasma.desktop" \
+       "$ROOT/usr/share/wayland-sessions/plasma.desktop.disabled-no-plasma-desktop"
+ls "$ROOT/usr/share/wayland-sessions/" | sed 's/^/  session: /'
+
 say "greetd"
-exec_cmd=$(awk -F= '/^Exec=/{print $2; exit}' "$ROOT/usr/share/wayland-sessions/plasma.desktop" 2>/dev/null)
-[ -n "$exec_cmd" ] || exec_cmd=startplasma-wayland
+# Plasma Mobile is the phone shell and the only session that works here: it is
+# what plasma-mobile ships (startplasmamobile + the org.kde.plasma.mobileshell
+# shell package, whose corona name matches).
+exec_cmd=$(awk -F= '/^Exec=/{print $2; exit}' "$ROOT/usr/share/wayland-sessions/plasma-mobile.desktop" 2>/dev/null)
+[ -n "$exec_cmd" ] || exec_cmd=startplasmamobile
 mkdir -p "$ROOT/etc/greetd"
 cat > "$ROOT/etc/greetd/config.toml" <<EOF
 [terminal]
 vt = 7
 
-# Start in the Plasma desktop shell. To try Plasma Mobile instead, replace the
-# command with the Exec line of /usr/share/wayland-sessions/plasma-mobile.desktop
-# (startplasmamobile) — but be aware of the LockscreenOverlay bug in 6.7.4.
+# Boot straight into Plasma Mobile. The desktop session is not installed (see
+# above), so there is nothing else to pick unless someone adds plasma-desktop.
 [initial_session]
 command = "${exec_cmd}"
 user = "mobian"

@@ -1,0 +1,12 @@
+[Unit]
+Description=Restart the Plasma Mobile shell 25 s after boot
+
+[Timer]
+# Long enough for greetd, kwin and the session bus to be up; short enough that
+# the user has not started doing anything yet.
+OnBootSec=25s
+AccuracySec=1s
+Unit=mobile-shell-restart.service
+
+[Install]
+WantedBy=timers.target
