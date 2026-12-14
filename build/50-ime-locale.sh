@@ -1,5 +1,11 @@
 #!/bin/sh
-# Stage 50: Chinese input (fcitx5, with phrases) + zh_CN locale.
+# Stage 50: Chinese input + zh_CN locale.
+#
+# Plasma Mobile's on-screen keyboard is maliit, started by KWin's virtual
+# keyboard (the shell toggles Keyboards.KWinVirtualKeyboard). fcitx5 stays
+# installed (useful for a desktop session with a real keyboard) but must NOT be
+# exported in the Plasma Mobile session: QT_IM_MODULE=fcitx keeps Qt apps off the
+# Wayland text-input protocol and the on-screen keyboard never appears.
 set -eu
 . "$(dirname "$0")/lib.sh"
 
@@ -34,28 +40,18 @@ Name=pinyin
 EOF
 chroot_run "$ROOT" chown -R 1000:1000 /home/mobian/.config/fcitx5
 
-say "session environment for fcitx5 (Plasma only, sourced by plasma-workspace)"
-mkdir -p "$ROOT/home/mobian/.config/plasma-workspace/env"
-cat > "$ROOT/home/mobian/.config/plasma-workspace/env/fcitx5.sh" <<'EOF'
-export GTK_IM_MODULE=fcitx
-export QT_IM_MODULE=fcitx
-export XMODIFIERS=@im=fcitx
-EOF
-chmod 755 "$ROOT/home/mobian/.config/plasma-workspace/env/fcitx5.sh"
-chroot_run "$ROOT" chown -R 1000:1000 /home/mobian/.config/plasma-workspace
-
-say "fcitx5 autostart, Plasma sessions only"
-mkdir -p "$ROOT/etc/xdg/autostart"
-cat > "$ROOT/etc/xdg/autostart/org.fcitx.Fcitx5.desktop" <<'EOF'
-[Desktop Entry]
-Name=Fcitx 5
-Comment=Start Input Method
-Exec=fcitx5 -d --replace
-Icon=fcitx
-Type=Application
-OnlyShowIn=KDE;
-X-GNOME-Autostart-Phase=Applications
-EOF
+say "input method for Plasma Mobile: maliit through KWin's virtual keyboard"
+# Plasma Mobile 6.3 brings its keyboard through KWin's virtual keyboard: the shell
+# toggles Keyboards.KWinVirtualKeyboard and KWin starts the input-method client
+# maliit-keyboard (its .desktop has X-KDE-Wayland-VirtualKeyboard=true).
+# If QT_IM_MODULE=fcitx is exported, Qt apps talk to fcitx over D-Bus instead of
+# the Wayland text-input protocol, so KWin never sees a request and no on-screen
+# keyboard comes up (measured on the device 2026-12-14: the keyboard could not be
+# summoned). Keep fcitx5 installed for desktop sessions, but do not export it in
+# the Plasma Mobile session and do not autostart it there.
+rm -f "$ROOT/home/mobian/.config/plasma-workspace/env/fcitx5.sh"
+rm -f "$ROOT/etc/xdg/autostart/org.fcitx.Fcitx5.desktop"
+chroot_run "$ROOT" apt-get install -y maliit-keyboard 2>&1 | tail -3
 
 say "fonts + Chinese Firefox UI"
 chroot_run "$ROOT" apt-get install -y fonts-noto-cjk firefox-esr-l10n-zh-cn 2>&1 | tail -3 || warn "firefox pack skipped"
@@ -63,5 +59,11 @@ chroot_run "$ROOT" apt-get install -y fonts-noto-cjk firefox-esr-l10n-zh-cn 2>&1
 say "verify"
 grep -E '^(LANG|LANGUAGE)' "$ROOT/etc/locale.conf" | sed 's/^/  /'
 ls "$ROOT/usr/share/fcitx5/inputmethod/" 2>/dev/null | grep -i pinyin | sed 's/^/  engine: /'
+# maliit ships the Chinese layouts (zh-hans / zh-hant); this is what the
+# on-screen keyboard offers when the user switches its language.
+ls "$ROOT/usr/lib/aarch64-linux-gnu/maliit/keyboard2/languages/" 2>/dev/null | \
+    grep -E '^zh' | sed 's/^/  maliit layout: /'
+[ ! -e "$ROOT/home/mobian/.config/plasma-workspace/env/fcitx5.sh" ] || \
+    die "fcitx5.sh still in the Plasma session env — it kills the maliit keyboard"
 
 say "done"

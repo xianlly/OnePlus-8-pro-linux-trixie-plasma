@@ -29,22 +29,23 @@
 | 2 | GPU | 【已验证】 | kwin_wayland 接管 DSI-1，plasmashell 正常渲染（forky 桌面会话与 trixie 均如此） |
 | 3 | 触摸 | 【已验证】 | 用户确认"开机就能点"；6.3.6 无锁屏 overlay |
 | 4 | Wi-Fi | 【已验证】 | `wlp1s0` 连 <YOUR_TABLET_HOTSPOT> 热点，SSH 可达 |
-| 5 | 蓝牙 | 【未验证】 | Phosh 上已验证（hci0 UP）；trixie 上未测 |
-| 6 | 音频 | 【部分验证】 | sink「内置音频 Speaker playback」+ source「Stereo Microphones」在；`pw-play bell.oga/complete.oga` 无报错；**forky 桌面会话有人耳确认，trixie 尚未人耳确认** |
+| 5 | 蓝牙 | 【已验证】（用户，2026-12-14） | 用户实测"蓝牙正常"（trixie 上） |
+| 6 | 音频 | 【部分验证】 | 通话外音频：sink「内置音频 Speaker playback」+ source「Stereo Microphones」在；`pw-play` 成功（forky 桌面会话有人耳确认，trixie 未单独确认） |
 | 7 | 传感器/自动旋转 | 【已验证】 | 发现 4 个传感器：proximity(stk2232)、ambient_light(tcs3701)、accel(lsm6dsm)、rotv；`AccelerometerOrientation="normal"`；**用户确认屏幕会跟着旋转**。前提：载入 iio-sensor-proxy 3.9 + libssc（见 §三） |
 | 8 | 指纹（含解锁） | 【部分验证】（2026-12-14） | **录入和验证已通过**：`fprintd-enroll` → `enroll-completed`，重录后 `fprintd-verify` → `verify-match`。**锁屏**：`kde-fingerprint` PAM 已跑，`finger-needed`/`finger-present` 信号正常，`goodix-fp-overlay` 已编译安装并报 `lockscreen overlay: allowed`，**但锁屏上看不到光圈、按了不解锁**（未解锁时可见）。见 `docs/FINGERPRINT.md` |
 | 9 | 移动数据 | 【已验证】（2026-12-14） | Nura/Mobian port 的 ModemManager 1.25.95 补丁版 + libqmi 1.38 之后：`CTNET:qrtr3:activated`、`qmapmux0.1` 拿到 IPv4 `10.22.192.53/30` 与 IPv6，`cn.bing.com:443` TCP 成功。见 `docs/MOBILE-DATA-2026-12-14.md` |
 | 10 | 短信 | 【已验证】（2026-12-14） | `mmcli -m 0 --messaging-create-sms` → `successfully sent the SMS`，并收到回环 SMS |
 | 11 | VoLTE 通话 | 【已验证（信令+音频路径）】 | **信令**：`--voice-create-call` + `--start` → `dialing → ringing-out → active`，`--hangup` 成功。**音频路径**：CS-Voice PCM (hw:0,14) 在通话中 `RUNNING`，owner = `sdx55-callaudio`；`q6voiced` 用错误设备号且会抢 PCM，已禁用。**人耳听感尚未确认** |
 | 12 | 休眠/唤醒 | 【未验证】（trixie） | trixie 上 `systemd-suspend.service` 失败过一次；`modem-wakeup-off` 已修为仅 `sleep.target`，改后未复测。Phosh 上已验证 `s2idle` 92s |
-| 13 | 音量键 | 【未验证】（trixie） | forky 桌面会话已验证（用户确认）；trixie 未测 |
-| 14 | 锁屏 | 【未验证】 | 6.3.6 无 `raiselockscreenplugin`；锁屏路径未测 |
-| 15 | 中文输入 | 【未验证】 | 镜像已装 fcitx5 + chinese-addons；上屏未测 |
+| 13 | 音量键 | 【已验证】（用户，2026-12-14） | 用户实测"音量键正常"（trixie） |
+| 14 | 锁屏 | 【未验证】 | 6.3.6 无 `raiselockscreenplugin`；锁屏界面正常，指纹解锁未通（见第 8 项） |
+| 15 | 中文输入 | 【未通过】（用户，2026-12-14） | 用户实测：**Plasma 自带屏幕键盘无法正常唤起**。**原因已定位**：stage 50 在 Plasma 会话里设了 `QT_IM_MODULE=fcitx` + fcitx5 自启，Qt 应用走 fcitx D-Bus 而不走 Wayland text-input，KWin 的虚拟键盘（`Keyboards.KWinVirtualKeyboard`）不会被触发。**已改**：删掉会话里的 fcitx5 环境与自启，改由 KWin 拉起 maliit-keyboard；maliit 自带 `zh-hans`/`zh-hant` 布局。**待下次 trixie 启动验证** |
 
-小结（2026-12-14 深夜更新）：**15 项中 8 项已验证**（启动、GPU、触摸、Wi-Fi、传感器/自动旋转、
-移动数据、短信、VoLTE 通话信令+音频路径）、**2 项部分**（音频听感；指纹：录入成功、
-验证 no-match）、**0 项未通过**、**5 项未验证**（蓝牙、休眠/唤醒、音量键、锁屏、中文输入）。
-距离"对齐 Phosh"还差：指纹验证、以及 5 项未测。
+小结（2026-12-14 深夜更新）：**15 项中 9 项已验证**（启动、GPU、触摸、Wi-Fi、蓝牙、音量键、
+传感器/自动旋转、移动数据、短信）、**3 项部分**（音频听感；VoLTE 音频听感；指纹：录入+验证
+`verify-match` 已过，锁屏解锁未通）、**1 项未通过**（中文输入：屏幕键盘无法唤起）、
+**2 项未验证**（休眠/唤醒、锁屏）。
+距离"对齐 Phosh"还差：锁屏指纹光圈、中文屏幕键盘、休眠/唤醒。
 
 ## 三、镜像里有什么、现场里有什么（重要）
 
