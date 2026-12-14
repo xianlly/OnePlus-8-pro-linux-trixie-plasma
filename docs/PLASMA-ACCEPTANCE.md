@@ -23,6 +23,12 @@
 
 ## 二、15 项验收状态（trixie 构建，2026-12-13 实测）
 
+> 2026-12-15 00:20：P2 干净重建的 trixie rootfs（1558 包）已**真机启动验证**：
+> Plasma Mobile、maliit、ModemManager、传感器、hexagonrpcd、81voltd 均 active；
+> 新 rootfs 上**录入指纹 + 锁屏指纹解锁成功**（用户确认）。启动暴露的两处缺失
+> （fprintd 未 enable、overlay 未进 files/）已修复并提交，**快照 d2a699e9 需按修复后的
+> 仓库重跑**。详见 `docs/BUILD-TRIXIE-2026-12-14.md`。
+
 | # | 验收项 | 状态 | 证据 / 说明 |
 |---|---|---|---|
 | 1 | 启动 | 【已验证】 | greetd → `plasma-mobile.desktop` → `startplasmamobile`，corona 正常，plasmashell 4% CPU 稳定 16 分钟。**瑕疵**：greetd 开机 abort 4 次（SIGABRT）后才起来 |
