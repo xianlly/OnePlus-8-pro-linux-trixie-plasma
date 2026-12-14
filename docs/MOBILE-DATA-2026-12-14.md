@@ -103,16 +103,27 @@ Phosh 系统上是可用的（见 `docs/STATUS.md`）。
 | 短信（发+收） | ✅ 已验证 |
 | VoLTE 通话 | ❌ 未通 |
 
-VoLTE 卡点：`81voltd`（1.2.0-2np1，已装）在建立 IMS bearer 时失败：
+VoLTE 卡点：
 
-```
-[modem0/bearer3] net link qmapmux0.1 created (mux id 2)
-couldn't start IPv4 network: pdn-ipv4-call-disallowed      (IPv6-only 卡，正常)
-couldn't start IPv6 network: call-already-present         ← 真正失败点
-81voltd: Failed to connect: ... Ipv6OnlyAllowed
-```
+1. `81voltd`（1.2.0-2np1，已装）建 IMS bearer 失败：
+   ```
+   [modem0/bearer3] couldn't start IPv4 network: pdn-ipv4-call-disallowed   ← IPv6-only 卡，正常
+   [modem0/bearer3] couldn't start IPv6 network: call-already-present        ← 真正失败点
+   81voltd: Failed to connect: ... Ipv6OnlyAllowed
+   ```
+2. **手工验证**：`mmcli -m 0 --create-bearer="apn=IMS,ip-type=ipv6"` + `mmcli -b <path> --connect`
+   - **CTNET 在用时**：`call-already-present`（换 mux id 3 也一样）
+   - **CTNET 停掉后**：**成功**（`connected: yes`，`qmapmux0.1`，IPv6 `240e:47e:3459:1923:...`）
+   → IMS APN 本身没问题；**当前 modem 一次只接受一条 PDN**，QMAP 复用没有真正让
+   两条并存（每条 bearer 都拿到不同的 mux id 2/3，但第二条 Start Network 被拒）。
+3. Phosh 上两条能并存（data + VoLTE），所以差异在别处：可能是 MM 版本
+   （forky 1.24.2-2 vs 这里 1.25.95）、profile id（Phosh 日志里 IMS 是 `profile id: 2`），
+   或 `81voltd` 创建 bearer 时的参数。
+4. `q6voiced`（通话音频）在 trixie 上未安装。
+5. 反复失败的连接尝试会把 modem 再次弄丢（`no modems found`，mhi0 通道消失），只能重启恢复。
 
-`q6voiced` 在 trixie 上未安装（Phosh 上有通话音频路径）。下一步：
-查 Mobian port 的 `debpatches/81voltd/0001–0003`（QRTR 端口接受、bearer 创建重试、
-注册后重试）是否已在 1.2.0-2np1 里；若在，则需要对比 Phosh 上 MM 1.24.2 的 IMS bearer 建链
-顺序（`apn: IMS | ip type: ipv6 | profile id: 2`，见 `docs/HANDOFF-PLASMA.md` §四）。
+下一步：
+- 对比 Phosh 上 MM 1.24.2 的 IMS bearer 建链（`profile id: 2`、IPv6-only）；
+- 看 `81voltd` 的 bearer 参数，必要时打小补丁（明确 `ip-type=ipv6` / profile id 2）；
+- 查为什么 QMAP 复用没生效（MM 1.25.95 的 multiplex 逻辑 / patch 0004 是否在 1.25.95 上生效）；
+- 装 `q6voiced`，验证 `sdx55-callaudio` 链路。
