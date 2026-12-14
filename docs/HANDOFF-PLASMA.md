@@ -223,6 +223,10 @@ systemctl -M trial --failed
 
 **不要在交接时把 Plasma Mobile 说成"可用"** —— 当前事实是：**能启动、能解锁、触摸正常，但主页不可交互**。
 
+> **2026-12-14**：以上仅对 **forky 的 6.7.4** 成立。trixie 的 **6.3.6** 已实测可用
+> （开机触控直接可用、自动旋转可用），见 `docs/PLASMA-ACCEPTANCE.md` 与
+> `docs/TRIXIE-CONTROL-2026-12-13.md`。
+
 ---
 
 ## 八、红线（必须遵守）
