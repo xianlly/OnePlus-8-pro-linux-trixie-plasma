@@ -118,9 +118,16 @@ With those in place: `GetDevices` returns `/net/reactivated/Fprint/Device/0`,
 harmless. The daemon (Type=dbus, Restart=always) exits after about 30 idle
 seconds and systemd restarts it — seen in the journal as a restart every ~30 s.
 
-**Still open**: `fprintd-verify -f right-thumb mobian` returned
-`verify-no-match` twice (20 s / 14 s) on the enrolled print. Enrollment itself
-completed; re-enroll or check the press/lighting before calling it verified.
+**Verified 2026-12-14 (after re-enroll)**: the first enrollment completed but
+`fprintd-verify -f right-thumb mobian` returned `verify-no-match` twice (15–20 s).
+Deleting and re-enrolling (8 clean `enroll-stage-passed`, no retries) then gave
+`Verify result: verify-match (done)` with rc 0. So enrollment and verification
+both work; the first template was simply not good enough.
+
+**Still open**: unlocking the lock screen with the finger (Plasma lock screen +
+PAM `fingerprint-auth`), and the touchscreen/framebuffer grants the driver needs
+(`DeviceAllow=/dev/goodix_fp`, `char-tee`, `char-input`, `/dev/fb0`,
+`StateDirectory=goodix-oplus` in the drop-in).
 
 ## Files involved
 
