@@ -165,13 +165,23 @@ ninja -C build -j4 && ninja -C build install
   `rfkill ... not going to be installed`；先 `apt-get -f install -y` 再装。
   非交互安装用了 conffile 提示，要带 `-o Dpkg::Options::=--force-confnew`。
 
-### 通话音频（未完成）
+### 通话音频：由 `sdx55-callaudio` 负责（`q6voiced` 要禁用）
 
-`q6voiced`（`qcom-phone-utils 0.4.2`）在 trixie 上已装并 active，但每次通话都报
-`Failed to open tx: Invalid argument`（它默认打开 `hw:0,4`）。`sdx55-callaudio`
-同时在日志里报 `voice path on`。DT 是 `oneplus,instantnoodlep`，wrapper 因此用默认
-`q6voice_card=0, q6voice_device=4`。下一步：比对该设备在 Phosh 下的 PCM/UCM 配置，
-或试 `q6voiced hw:0,14` 等其它 voice PCM。
+这台手机的语音 PCM 是 **card 0 device 14「CS-Voice」**（不是常见的 device 4）。
+`sdx55-callaudio` 自己打开 `hw:0,14` 的 tx+rx 并设置 mixer 路由，通话时：
+
+```
+/proc/asound/card0/pcm14p/sub0/status -> state: RUNNING, owner_pid 864 (sdx55-callaudio)
+/proc/asound/card0/pcm14c/sub0/status -> state: RUNNING
+sdx55-callaudio: voice path on
+```
+
+`q6voiced`（`qcom-phone-utils`）的 wrapper 按默认打开 `hw:0,4`→ `Failed to open tx:
+Invalid argument`；手动改成 `hw:0,14` 后又变成 `Device or resource busy`（PCM 已被
+`sdx55-callaudio` 占用）。**结论：禁用 q6voiced，保留 sdx55-callaudio。** 已做：
+`systemctl disable --now q6voiced`（仓库 stage 30 里 mask 掉）。
+
+**尚未人耳确认**：通话两端的实际听感（音量/回声/麦克风）需要在真机上听一次。
 
 ### 版本备注
 

@@ -42,6 +42,13 @@ if [ -e "$ROOT/usr/lib/systemd/system/qcom-modem-setup.service" ]; then
     ln -sf /dev/null "$ROOT/etc/systemd/system/qcom-modem-setup.service"
     echo "  masked qcom-modem-setup.service"
 fi
+# q6voiced would open the same CS-Voice PCM (hw:0,14) that sdx55-callaudio holds
+# open for the call audio path, and hits "Failed to open tx: Device or resource
+# busy". On this device the audio path is sdx55-callaudio, so mask q6voiced.
+if [ -e "$ROOT/usr/lib/systemd/system/q6voiced.service" ]; then
+    ln -sf /dev/null "$ROOT/etc/systemd/system/q6voiced.service"
+    echo "  masked q6voiced.service (sdx55-callaudio owns the CS-Voice PCM)"
+fi
 
 say "fastrpc user/group"
 chroot_run "$ROOT" getent group fastrpc >/dev/null || chroot_run "$ROOT" groupadd -r fastrpc

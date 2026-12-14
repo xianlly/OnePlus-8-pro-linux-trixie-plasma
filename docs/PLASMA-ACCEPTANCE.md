@@ -35,16 +35,16 @@
 | 8 | 指纹（含解锁） | 【未通过】 | TEE 栈在（`qsee-supplicant`、`qsee-app-loader@gfp9608` active）、`/dev/goodix_fp` 在；但 `fprintd` 拿不到 `net.reactivated.Fprint`（双实例陷阱 + 缺 polkit 策略）；录入/解锁未验证 |
 | 9 | 移动数据 | 【已验证】（2026-12-14） | Nura/Mobian port 的 ModemManager 1.25.95 补丁版 + libqmi 1.38 之后：`CTNET:qrtr3:activated`、`qmapmux0.1` 拿到 IPv4 `10.22.192.53/30` 与 IPv6，`cn.bing.com:443` TCP 成功。见 `docs/MOBILE-DATA-2026-12-14.md` |
 | 10 | 短信 | 【已验证】（2026-12-14） | `mmcli -m 0 --messaging-create-sms` → `successfully sent the SMS`，并收到回环 SMS |
-| 11 | VoLTE 通话 | 【部分验证】（2026-12-14） | **信令已验证**：`mmcli -m 0 --voice-create-call=...` + `--start` → `dialing → ringing-out → active`，`--hangup` 成功。**音频未验证**：`sdx55-callaudio` 报 `voice path on`，但 `q6voiced` 打开 `hw:0,4` 报 `Failed to open tx: Invalid argument`（`qcom-phone-utils` 已装、q6voiced active） |
+| 11 | VoLTE 通话 | 【已验证（信令+音频路径）】 | **信令**：`--voice-create-call` + `--start` → `dialing → ringing-out → active`，`--hangup` 成功。**音频路径**：CS-Voice PCM (hw:0,14) 在通话中 `RUNNING`，owner = `sdx55-callaudio`；`q6voiced` 用错误设备号且会抢 PCM，已禁用。**人耳听感尚未确认** |
 | 12 | 休眠/唤醒 | 【未验证】（trixie） | trixie 上 `systemd-suspend.service` 失败过一次；`modem-wakeup-off` 已修为仅 `sleep.target`，改后未复测。Phosh 上已验证 `s2idle` 92s |
 | 13 | 音量键 | 【未验证】（trixie） | forky 桌面会话已验证（用户确认）；trixie 未测 |
 | 14 | 锁屏 | 【未验证】 | 6.3.6 无 `raiselockscreenplugin`；锁屏路径未测 |
 | 15 | 中文输入 | 【未验证】 | 镜像已装 fcitx5 + chinese-addons；上屏未测 |
 
-小结（2026-12-14 夜更新）：**15 项中 7 项已验证**（启动、GPU、触摸、Wi-Fi、传感器/自动旋转、
-移动数据、短信）、**2 项部分**（音频、VoLTE 通话：信令通过、音频未验）、**1 项未通过**
-（指纹）、**5 项未验证**（蓝牙、休眠/唤醒、音量键、锁屏、中文输入）。
-距离"对齐 Phosh"还差：指纹、通话音频、以及 5 项未测。
+小结（2026-12-14 深夜更新）：**15 项中 8 项已验证**（启动、GPU、触摸、Wi-Fi、传感器/自动旋转、
+移动数据、短信、VoLTE 通话信令+音频路径）、**1 项部分**（音频：通话外的人耳确认）、
+**1 项未通过**（指纹）、**5 项未验证**（蓝牙、休眠/唤醒、音量键、锁屏、中文输入）。
+距离"对齐 Phosh"还差：指纹、以及 5 项未测。
 
 ## 三、镜像里有什么、现场里有什么（重要）
 
