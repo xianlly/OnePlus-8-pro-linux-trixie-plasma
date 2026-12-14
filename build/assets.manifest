@@ -18,7 +18,10 @@ eb7addad4f2d045f800b1d96e3ee6d57041faa3152d09f718f56c81473c52bfe  89      /usr/s
 ea0d7eaa33a6d541b0268e976ca76dcd1bba84bd0fd4ff8c0b090297eda41a96  975588  /srv/build/debs/modemmanager_1.24.2-2_arm64_mhi-net.deb  mhi-net backport        no (patched-debs archive)
 2a54559a161f9aa39f80f6fe180b4ac8660bc29adc10f07488982499ba44c2f6  8506680 /srv/build/debs/oneplus-instantnoodlep-support_2026.11.22-7_arm64.deb  Mobian/Nura support package; ships ONLY drop-ins, no binaries (vendor/README.md §1)  no (patched-debs archive; INSTALLED by stage 30)
 a6906ea357a0a852196d590b5620a6e374a2e1f2902ae8d852e72118f7896f91  736     /srv/build/debs/hexagonrpcd_0.5.0_arm64.deb  version stub, owns no files, REQUIRED: the support package Depends hexagonrpcd (>= 0.5.0)  no (patched-debs archive; INSTALLED by stage 30 first)
-3c8636384181226805139c5f728243de6c3929b34a6fe6dd8c520dac18da8b04  115484  /srv/build/debs/alsa-ucm-conf_1.2.16.1-1mobian2_all.deb  Mobian repo.mobian.org (no domestic mirror exists)  no (patched-debs archive; INSTALLED by stage 30)
+# the stub was rebuilt on 2026-12-14 for the clean rebuild; same content, new hash:
+e88d2e73460d9d4c9f39fe72c361221bfd1d86eaa852954457fd023a36f13dd7  744     /srv/build/debs/hexagonrpcd_0.5.0_arm64.deb  version stub (rebuild)  no (patched-debs archive; INSTALLED by stage 30 first)
+3c8636384181226805139c5f728243de6c3929b34a6fe6dd8c520dac18da8b04  115484  /srv/build/debs/alsa-ucm-conf_1.2.16.1-1mobian2_all.deb  Mobian repo.mobian.org forky (no domestic mirror exists)  no (patched-debs archive; INSTALLED by stage 30)
+77cf8ba8e7052ef8394ff2b6a9d4fa7386fa17269b0155f943f0af21d4b7ce72  148996  /srv/build/debs/libkscreenlocker6_6.3.5-1_arm64.deb  kscreenlocker 6.3.5 rebuilt with patches/kscreenlocker-6.3.5-greeter-layershell-top.patch  no (patched-debs archive; INSTALLED by stage 40)
 
 # NOT shipped on purpose
 # ---------------------------------------------------------------------------

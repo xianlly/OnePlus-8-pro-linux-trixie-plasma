@@ -45,7 +45,10 @@ superseded by the rewritten 20/30 and were removed.
    `net.reactivated.Fprint.service` with `Exec=/usr/libexec/fprintd`, which
    overwrites the Nura one (`Exec=/usr/local/bin/fprintd-daemon`) and silently
    starts a daemon without the `goodixoplus` driver — devices then enumerate as 0.
-   `libpam-fprintd` pulls both back in (P4 decision, not P1).
+   `libpam-fprintd` (lock-screen fingerprint, 2026-12-14) pulls both back in:
+   stage 35 installs it and then **restores the files/ service file** (and
+   asserts `Exec=/usr/local/bin/fprintd-daemon`), while `/etc/systemd/system/fprintd.service`
+   from files/ still overrides Debian's unit. Verified in the 2026-12-14 rebuild.
 9. **Closure checks must run last** (stage 62). `ldd` on a shell wrapper prints
    `not a dynamic executable`, so a check that only greps for `not found` passes
    even when the binary the wrapper `exec`s is missing entirely — which is exactly

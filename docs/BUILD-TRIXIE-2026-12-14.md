@@ -1,0 +1,104 @@
+# Clean Plasma rootfs rebuild (2026-12-14)
+
+Second clean rebuild, this time on **trixie 13.8** (the product baseline) with
+every fix from the 2026-12-14 session folded into `build/`. Built natively on the
+device with `debootstrap` (arm64), stages 10→62, no `90-switch.sh`.
+
+## Result
+
+| metric | value |
+|---|---|
+| date | 2026-12-14 23:09 → 23:25 CST (build), snapshot 23:42 |
+| rootfs | 5.6 GiB, **1558 packages**, 141,732 entries |
+| stages | 10, 15, 20, 30, 35, 40, 50, 60, 61, 62 — **all rc=0** |
+| `62-verify.sh` | **`problems: 0`**, closure clean |
+| container smoke | `systemd-nspawn --private-network`: ssh, NetworkManager, wpa_supplicant, dbus, logind active; only container-only failures (below) |
+| snapshot | `plasma-trixie-20261214.tar.zst` — **1,886,863,017 B** |
+| sha256 | `d2a699e9d67a4973d9c7a429375587a4841909f4162dbf6064cf28782540ab18` |
+| uncompressed | 5,741,793,280 B (5.35 GiB), 141,732 entries, `zstd -t` OK |
+| repo state | 3288eaa (stage 35/40 build fixes included) |
+
+Stage timings (`/srv/build/logs/<stage>-20261214-150948.log`):
+
+| stage | time |
+|---|---|
+| 10 bootstrap | 174 s |
+| 15 base-config | 2 s |
+| 20 kernel + firmware | 8 s |
+| 30 hardware | 69 s |
+| 35 fingerprint | 10 s |
+| 40 desktop (Plasma) | 578 s |
+| 50 ime + locale | 73 s |
+| 60 policy | 5 s |
+| 61 enable units | 2 s |
+| 62 verify | 1 s |
+
+## Local packages used (all in `$DEBS`, hashes in `build/assets.manifest`)
+
+| file | origin |
+|---|---|
+| `hexagonrpcd_0.5.0_arm64.deb` | rebuilt stub (744 B, owns no files) |
+| `81voltd_1.2.0-2np1_arm64.deb` | Mobian/Nura port |
+| `modemmanager_1.24.2-2_arm64_mhi-net.deb` | mhi-net backport |
+| `oneplus-instantnoodlep-support_2026.11.22-7_arm64.deb` | Mobian/Nura support package |
+| `alsa-ucm-conf_1.2.16.1-1mobian2_all.deb` | Mobian forky repo (sha256 `3c863638…`) |
+| `libkscreenlocker6_6.3.5-1_arm64.deb` | **new**: rebuilt with `patches/kscreenlocker-6.3.5-greeter-layershell-top.patch` |
+
+## Build-ordering fixes found while rebuilding
+
+1. `files/usr/share/plasma/…/LockScreenState.qml` (stage 30 overlay) is overwritten
+   by `plasma-mobile` in stage 40. **Stage 40 now restores it** after the install
+   and asserts it (grep `Unlock on any success`).
+2. The patched kscreenlocker is not in any Debian package. **Stage 40 `dpkg -i`s**
+   `$DEBS/libkscreenlocker6_6.3.5-1_arm64.deb` after Plasma.
+3. `libpam-fprintd` (stage 35) Depends: `fprintd`, which installs Debian's daemon
+   and overwrites `net.reactivated.Fprint.service` with `Exec=/usr/libexec/fprintd`.
+   **Stage 35 puts the files/ service file back** (`Exec=/usr/local/bin/fprintd-daemon`,
+   asserted) so D-Bus activation also lands on the Nura wrapper.
+
+## What this image contains, beyond the 2026-12-13 trixie snapshot
+
+All of the 2026-12-14 fixes are in `files/` / `build/` and therefore in the rootfs:
+
+- maliit keyboard (no fcitx5 session env + autostart) — Chinese on-screen keyboard works;
+- lock-screen fingerprint unlock: D-Bus policy, polkit actions, state dirs,
+  goodix-fp-overlay, patched kscreenlocker (LayerTop), patched LockScreenState.qml,
+  `kde-fingerprint` PAM without blocking `pam_kwallet5`;
+- `libpam-fprintd`, `qcom-phone-utils` (q6voiced masked, qcom-modem-setup masked);
+- powerdevil `[Battery][SuspendSession] suspendType=0` (AC and Battery);
+- sensors: iio-sensor-proxy 3.9 + libssc copied from the host in stage 30.
+
+## Container smoke: failed units (all container-only)
+
+`greetd` (SIGABRT, no DRM/seat), `systemd-remount-fs` (no fstab in container),
+`81voltd` / `sdx55-rfsd` (no modem/QRTR), `dsp-firmware` (no partitions),
+`grow-rootfs`, `qbootctl` (`get_number_slots: Failed to open bootdev dir`),
+`mobile-shell-restart` (no user systemd session), `qsee-supplicant` hangs
+(no TEE device → systemd state stays `starting`), `iio-sensor-proxy` activating.
+These match the documented container noise plus two new ones from newer packages.
+On the real device they are active or one-shots that already succeeded.
+
+## Snapshot
+
+| item | value |
+|---|---|
+| file | `plasma-trixie-20261214.tar.zst` |
+| location | `D:\oneplus8pro-snapshots\Plasma-Trixie-2026-12-14\` and `/srv/build/` on the device |
+| size | 1,886,863,017 B (1.76 GiB) |
+| sha256 | `d2a699e9d67a4973d9c7a429375587a4841909f4162dbf6064cf28782540ab18` |
+| integrity | `zstd -t` OK; sha256 identical on the device and on D:, `sha256sum -c` OK |
+
+Excluded (contents only, directories kept): `/proc`, `/sys`, `/run`, `/tmp`,
+`/var/log/journal`, `/var/cache/apt/archives`. All rebuild on boot.
+
+Restore: `zstd -dc plasma-trixie-20261214.tar.zst | tar -C /mnt -xpf -` from a
+rescue environment, never over a root you are currently running from.
+
+**Credentials**: the snapshot contains the real Wi-Fi and APN credentials. Do not
+publish it as-is.
+
+## Not done here
+
+- booting this new rootfs on the hardware (that is the P3/P4 test; the running
+  trixie tree is the previously verified one, not this fresh build).
+- `90-switch.sh` (P4).
