@@ -89,4 +89,19 @@ chroot_run "$ROOT" useradd -r -M -d /var/lib/greeter -s /usr/sbin/nologin greete
 chroot_run "$ROOT" systemctl set-default graphical.target 2>&1 | tail -1
 chroot_run "$ROOT" systemctl enable greetd.service 2>&1 | tail -1 || true
 
+say "lock-screen fingerprint pieces (after plasma-mobile's own files)"
+# plasma-mobile ships LockScreenState.qml and overwrites the files/ copy applied
+# in stage 30. Restore the version that unlocks on any successful PAM result
+# (fingerprint is non-interactive: hadPrompt stays false).
+_QML=usr/share/plasma/shells/org.kde.plasma.mobileshell/contents/lockscreen/LockScreenState.qml
+install -D -m 644 "$REPO/files/$_QML" "$ROOT/$_QML"
+grep -q 'Unlock on any success' "$ROOT/$_QML" || die "lock-screen QML patch was lost"
+# kscreenlocker 6.3.5 greeter on the layer-shell Top layer, so the fingerprint
+# ring (Overlay layer) is visible above the lock screen. Stock 6.3.5 uses
+# Overlay and hides it; see patches/README.md for the source patch and build.
+cp -f "$DEBS/libkscreenlocker6_6.3.5-1_arm64.deb" "$ROOT/tmp/" \
+    || die "missing $DEBS/libkscreenlocker6_6.3.5-1_arm64.deb (patched kscreenlocker)"
+chroot_run "$ROOT" dpkg -i /tmp/libkscreenlocker6_6.3.5-1_arm64.deb 2>&1 | tail -2
+rm -f "$ROOT/tmp/libkscreenlocker6_6.3.5-1_arm64.deb"
+
 say "done"

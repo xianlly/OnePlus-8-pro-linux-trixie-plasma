@@ -94,6 +94,19 @@ say "PAM for lock-screen fingerprint (kde-fingerprint, no blocking pam_kwallet5)
 # stock kde-fingerprint has "auth optional pam_kwallet5.so" which prompts for a
 # password and blocks pam_authenticate() forever after a fingerprint success.
 chroot_run "$ROOT" apt-get install -y libpam-fprintd 2>&1 | tail -3
+# libpam-fprintd Depends: fprintd (= ...), so Debian's fprintd + libfprint-2-2
+# come in too and overwrite the D-Bus service file with Exec=/usr/libexec/fprintd.
+# Our daemon is the Nura one, started by /etc/systemd/system/fprintd.service
+# (files/). Put the service file back so D-Bus activation lands on the Nura
+# wrapper as well (build/README.md rule 8).
+install -D -m 644 \
+    "$REPO/files/usr/share/dbus-1/system-services/net.reactivated.Fprint.service" \
+    "$ROOT/usr/share/dbus-1/system-services/net.reactivated.Fprint.service"
+grep -q 'Exec=/usr/local/bin/fprintd-daemon' \
+    "$ROOT/usr/share/dbus-1/system-services/net.reactivated.Fprint.service" \
+    || die "the D-Bus service file points at Debian's fprintd, not the Nura daemon"
+[ -e "$ROOT/etc/systemd/system/fprintd.service" ] \
+    || die "missing /etc/systemd/system/fprintd.service (Nura daemon unit, files/)"
 for f in /etc/pam.d/kde /etc/pam.d/kde-fingerprint /etc/pam.d/kde-smartcard; do
     [ -e "$ROOT$f" ] || die "missing $f (should come from files/)"
 done
