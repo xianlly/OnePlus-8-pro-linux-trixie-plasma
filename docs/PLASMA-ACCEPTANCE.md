@@ -32,7 +32,7 @@
 | 5 | 蓝牙 | 【未验证】 | Phosh 上已验证（hci0 UP）；trixie 上未测 |
 | 6 | 音频 | 【部分验证】 | sink「内置音频 Speaker playback」+ source「Stereo Microphones」在；`pw-play bell.oga/complete.oga` 无报错；**forky 桌面会话有人耳确认，trixie 尚未人耳确认** |
 | 7 | 传感器/自动旋转 | 【已验证】 | 发现 4 个传感器：proximity(stk2232)、ambient_light(tcs3701)、accel(lsm6dsm)、rotv；`AccelerometerOrientation="normal"`；**用户确认屏幕会跟着旋转**。前提：载入 iio-sensor-proxy 3.9 + libssc（见 §三） |
-| 8 | 指纹（含解锁） | 【未通过】 | TEE 栈在（`qsee-supplicant`、`qsee-app-loader@gfp9608` active）、`/dev/goodix_fp` 在；但 `fprintd` 拿不到 `net.reactivated.Fprint`（双实例陷阱 + 缺 polkit 策略）；录入/解锁未验证 |
+| 8 | 指纹（含解锁） | 【部分验证】（2026-12-14） | trixie 补齐 D-Bus 策略 + polkit 动作 + 状态目录后：`GetDevices` 返回 `Device/0`，`fprintd-enroll -f right-thumb mobian` → `enroll-completed`，`ListEnrolledFingers` 列出 `right-thumb`。**`fprintd-verify` 两次 `verify-no-match`**，锁屏解锁未做。见 `docs/FINGERPRINT.md` |
 | 9 | 移动数据 | 【已验证】（2026-12-14） | Nura/Mobian port 的 ModemManager 1.25.95 补丁版 + libqmi 1.38 之后：`CTNET:qrtr3:activated`、`qmapmux0.1` 拿到 IPv4 `10.22.192.53/30` 与 IPv6，`cn.bing.com:443` TCP 成功。见 `docs/MOBILE-DATA-2026-12-14.md` |
 | 10 | 短信 | 【已验证】（2026-12-14） | `mmcli -m 0 --messaging-create-sms` → `successfully sent the SMS`，并收到回环 SMS |
 | 11 | VoLTE 通话 | 【已验证（信令+音频路径）】 | **信令**：`--voice-create-call` + `--start` → `dialing → ringing-out → active`，`--hangup` 成功。**音频路径**：CS-Voice PCM (hw:0,14) 在通话中 `RUNNING`，owner = `sdx55-callaudio`；`q6voiced` 用错误设备号且会抢 PCM，已禁用。**人耳听感尚未确认** |
@@ -42,9 +42,9 @@
 | 15 | 中文输入 | 【未验证】 | 镜像已装 fcitx5 + chinese-addons；上屏未测 |
 
 小结（2026-12-14 深夜更新）：**15 项中 8 项已验证**（启动、GPU、触摸、Wi-Fi、传感器/自动旋转、
-移动数据、短信、VoLTE 通话信令+音频路径）、**1 项部分**（音频：通话外的人耳确认）、
-**1 项未通过**（指纹）、**5 项未验证**（蓝牙、休眠/唤醒、音量键、锁屏、中文输入）。
-距离"对齐 Phosh"还差：指纹、以及 5 项未测。
+移动数据、短信、VoLTE 通话信令+音频路径）、**2 项部分**（音频听感；指纹：录入成功、
+验证 no-match）、**0 项未通过**、**5 项未验证**（蓝牙、休眠/唤醒、音量键、锁屏、中文输入）。
+距离"对齐 Phosh"还差：指纹验证、以及 5 项未测。
 
 ## 三、镜像里有什么、现场里有什么（重要）
 

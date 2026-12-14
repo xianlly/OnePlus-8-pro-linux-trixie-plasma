@@ -53,4 +53,38 @@ else
     die "fingerprint runtime does not start — do not ship this rootfs"
 fi
 
+say "fprintd D-Bus policy and polkit actions (the nura daemon is installed by hand)"
+# Without the distro fprintd package's policy files the daemon dies with
+#   Failed to get name: net.reactivated.Fprint
+# and fprintd-list reports
+#   Action net.reactivated.fprint.device.verify is not registered
+# Both files live in files/ now; proven on the device 2026-12-14.
+for f in /usr/share/dbus-1/system.d/net.reactivated.Fprint.conf \
+         /usr/share/polkit-1/actions/net.reactivated.fprint.device.policy; do
+    [ -e "$ROOT$f" ] || die "missing $f (should come from files/)"
+    echo "  ok: $f"
+done
+
+say "fprintd state directories"
+# fprintd (as root) stores the templates under /var/lib/fprint/<user>/<driver>
+# and the goodixoplus Gatekeeper credential in /var/lib/goodix-oplus. Without
+# them ListEnrolledFingers fails with "Failed to discover prints".
+mkdir -p "$ROOT/var/lib/fprint" "$ROOT/var/lib/goodix-oplus"
+chmod 700 "$ROOT/var/lib/fprint" "$ROOT/var/lib/goodix-oplus"
+chown root:root "$ROOT/var/lib/fprint" "$ROOT/var/lib/goodix-oplus"
+
+say "fprintd CLI clients (enroll/verify are only in Debian's fprintd package)"
+# The nura tree ships only fprintd-list/fprintd-delete. enroll/verify are the
+# distro's clients (they speak the same D-Bus API). Take them from the deb
+# without installing its daemon or unit.
+if chroot_run "$ROOT" sh -c 'cd /tmp && apt-get download fprintd >/dev/null 2>&1 &&
+   dpkg-deb -x fprintd_*.deb /tmp/fpclient &&
+   install -m 755 /tmp/fpclient/usr/bin/fprintd-enroll /usr/local/bin/ &&
+   install -m 755 /tmp/fpclient/usr/bin/fprintd-verify /usr/local/bin/ &&
+   rm -rf /tmp/fpclient /tmp/fprintd_*.deb'; then
+    echo "  installed fprintd-enroll, fprintd-verify"
+else
+    warn "could not fetch the fprintd CLI clients (enroll/verify) — not fatal"
+fi
+
 say "done"

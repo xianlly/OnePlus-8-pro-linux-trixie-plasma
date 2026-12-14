@@ -90,6 +90,38 @@ does not exist, so every CLI call failed misleadingly.
 `files/usr/local/bin/fprintd-list` and `fprintd-delete` are small `busctl`
 based replacements that work. Enrollment is best done through Settings.
 
+On trixie `fprintd-enroll` / `fprintd-verify` were missing entirely. They are
+the distro's clients (same D-Bus API) and are taken from Debian's `fprintd`
+package without installing its daemon or unit:
+
+```sh
+cd /tmp && apt-get download fprintd && dpkg-deb -x fprintd_*.deb /tmp/fpclient
+install -m 755 /tmp/fpclient/usr/bin/fprintd-enroll /usr/local/bin/
+install -m 755 /tmp/fpclient/usr/bin/fprintd-verify /usr/local/bin/
+```
+
+## What trixie was missing (found 2026-12-14)
+
+Three things the forky/Phosh root had but the clean trixie image did not:
+
+| Missing | Symptom | Fix |
+|---|---|---|
+| `/usr/share/dbus-1/system.d/net.reactivated.Fprint.conf` | daemon dies with `Failed to get name: net.reactivated.Fprint` | the policy file is in `files/` now |
+| `/usr/share/polkit-1/actions/net.reactivated.fprint.device.policy` | `fprintd-list`: `Action net.reactivated.fprint.device.verify is not registered` | same |
+| `/var/lib/fprint/<user>/goodixoplus`, `/var/lib/goodix-oplus` | `Failed to discover prints` even with a print enrolled; the Gatekeeper credential is written there | stage 35 creates the directories (root, 0700) |
+
+With those in place: `GetDevices` returns `/net/reactivated/Fprint/Device/0`,
+`fprintd-enroll -f right-thumb mobian` completes (`enroll-completed`), and
+`ListEnrolledFingers` lists `"right-thumb"`.
+
+`/etc/fprintd.conf` is absent on the Phosh root too; the "Could not open" line is
+harmless. The daemon (Type=dbus, Restart=always) exits after about 30 idle
+seconds and systemd restarts it — seen in the journal as a restart every ~30 s.
+
+**Still open**: `fprintd-verify -f right-thumb mobian` returned
+`verify-no-match` twice (20 s / 14 s) on the enrolled print. Enrollment itself
+completed; re-enroll or check the press/lighting before calling it verified.
+
 ## Files involved
 
 ```
