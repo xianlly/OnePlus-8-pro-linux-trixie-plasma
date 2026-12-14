@@ -1,0 +1,118 @@
+# Mobile data on trixie — solved (2026-12-14)
+
+> 前置：`docs/TRIXIE-CONTROL-2026-12-13.md` §"Mobile network" 记录了 trixie 上
+> 移动数据卡在 `QMI InvalidOperation` 的全过程；本文是它的解决记录。
+
+## 结果（trixie，真机实测）
+
+| 项 | 证据 |
+|---|---|
+| ModemManager | **1.25.95**（Nura/Mobian port 补丁版），libqmi **1.38.0** |
+| 调制解调器 | `state: connected`、`access tech: 5gnr`、`packet service: attached` |
+| 端口 | `ports: mhi_hwip0 (net), qrtr3 (qmi)`；`qmapmux0.1` 出现 |
+| 连接 | `CTNET:qrtr3:activated`（NM） |
+| 地址 | IPv4 `10.22.192.53/30`；IPv6 `240e:47e:34f8:b732:64f0:2377:68f0:7d7f/64` |
+| 实际连通 | `cn.bing.com:443` TCP 连接成功（0.05 s）；默认路由同时有 IPv4/IPv6 |
+| **短信** | `mmcli -m 0 --messaging-create-sms="text='trixie test',number=<own>"` → `successfully sent the SMS`，对方（本机回环）收到 `SMS/1 (received)` |
+
+**关键**：这正是 Nura/Mobian port 的补丁集生效的结果，不是本地再反推的改动。
+
+## 用了什么
+
+补丁来源（两份参考仓库，内容一致）：
+
+- Nura：`C:\Users\xiany\Desktop\oneplus-instantnoodlep-nura-unofficial-main\...`
+  - `pmaports-patches/0019-…`（内含 0001–0003）、`0086-…`（0004）、`0090-…`（0005–0006）、`0105-…`（0007）
+- Mobian port：`C:\Users\xiany\Desktop\oneplus8pro-debian\mobian-oneplus8pro-main\...\debpatches\modemmanager\`
+  - 同一个 0001–0006 补丁，**外加 `0007-build-with-libqmi-1.38.patch`**（删掉三个新枚举的 case 标签）
+
+ModemManager 上游：port 的 pin **`7f0bf17`**（1.25.95，`https://gitlab.freedesktop.org/mobile-broadband/ModemManager/-/archive/<sha>/ModemManager-<sha>.tar.gz`）。
+
+七个补丁的作用（摘自补丁原文）：
+
+| # | 作用 |
+|---|---|
+| 0001 | XMM7360 大端 ASN 修复（无关但随包） |
+| 0002 | SIM 解锁后位置设置不再让 MM abort |
+| 0003 | **qcom-soc 插件支持 mhi_net 数据口**；QRTR 下即使不复用也要 `WDS Bind Mux Data Port`；endpoint 用 PCIe/interface 4 |
+| 0004 | **mhi_net + QRTR 默认开 QMAP 复用**（与 81voltd 的 IMS 共用唯一数据通道的关键） |
+| 0005 | Simple 接口断开只断自己的 bearer |
+| 0006 | 不再请求 WDS 事件报告（省电/唤醒相关） |
+| 0007 | 重置只动真正的 net 口（避免挂起恢复后 MM abort） |
+
+`0007-build-with-libqmi-1.38.patch` 是构建适配：`QMI_VOICE_CALL_STATE_PRE_ALERTING`、
+`QMI_WDS_PDP_TYPE_NON_IP`、`QMI_DATA_ENDPOINT_TYPE_ETHERNET` 只在更新的 libqmi 里有。
+**本次实际用手工等价物**（三个 `#ifndef/#define`）而不是该补丁；效果相同，已在系统上验证能编译。
+
+## 构建步骤（trixie 上，实测可行）
+
+```sh
+# 1. libqmi 1.38（trixie 只有 1.36；MM 1.25.95 要求 >= 1.37.95）
+echo 'deb-src http://mirrors.ustc.edu.cn/debian sid main' > /etc/apt/sources.list.d/sid-src.list
+apt-get update
+cd /tmp && apt-get source libqmi            # 1.38.0-1
+cd libqmi-1.38.0 && apt-get build-dep -y . && DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -b -uc -us -j4
+dpkg -i ../libqmi-glib5_1.38.0-1_arm64.deb ../libqmi-proxy_*.deb ../libqmi-utils_*.deb ../libqmi-glib-dev_*.deb
+
+# 2. ModemManager 1.25.95 + 7 个补丁
+curl -fLo /tmp/MM.tar.gz \
+  https://gitlab.freedesktop.org/mobile-broadband/ModemManager/-/archive/7f0bf17ab518cd78925cf7e53cc0d5c42f88b41a/ModemManager-7f0bf17ab518cd78925cf7e53cc0d5c42f88b41a.tar.gz
+tar -xzf /tmp/MM.tar.gz -C /tmp && cd /tmp/ModemManager-7f0bf17*
+for p in /tmp/nura-mm/000[1-7]-*.patch; do patch -p1 -l -i "$p"; done
+# libqmi 1.38 兼容（等价于 Mobian 的 0007-build-with-libqmi-1.38.patch）：
+#   删掉 mm-broadband-modem-qmi.c 里两处 QMI_VOICE_CALL_STATE_PRE_ALERTING
+#   删掉 mm-modem-helpers-qmi.c 里 QMI_WDS_PDP_TYPE_NON_IP
+#   删掉 mm-port-qmi.c 里 QMI_DATA_ENDPOINT_TYPE_ETHERNET
+meson setup build --buildtype=release --prefix=/usr --sysconfdir=/etc --localstatedir=/var \
+  --libdir=lib/aarch64-linux-gnu \
+  -Dtests=false -Dman=false -Dgtk_doc=false -Dintrospection=false -Dvapi=false \
+  -Dpolkit=permissive -Dudev=true -Dsystemd_suspend_resume=true -Dmbim=true -Dqmi=true -Dqrtr=true
+ninja -C build -j4 && ninja -C build install
+```
+
+注意：
+- `polkit` 的选项是 `permissive`/`no`，不是布尔。
+- 补丁从 pmaports 的 `diff` 里抽出来时带 CRLF，`git apply` 会拒绝；用 `patch -p1 -l` 或先去 CR。
+- MM 1.25.95 会报 `libmm-plugin-mtk.so` / `-rolling.so` / `-mtk-legacy.so` 加载失败（缺符号）——Nura 也遇到过（其 0041 是去掉这些插件），不影响 qcom-soc。
+- 测试套件里 `test-plugin-generic` 需要真实 udev，会超时；`DEB_BUILD_OPTIONS=nocheck` 或直接 meson 跳过。
+
+## 还发现的坑：PowerDevil 每 5 分钟自动挂起会弄丢 modem
+
+`build/60-policy.sh` 原来写的是：
+
+```ini
+[AC][SuspendSession]
+suspendType=8
+idleTime=300000
+```
+
+= 空闲 5 分钟就请求挂起。充电时内核拒绝（`battery is charging, not suspending`），
+`systemd-suspend.service` 失败；**失败后 modem 就没了**（`mmcli: No modems were found`，
+`mhi0` 失去通道、`mhi1` 反复 M0/M1），而且当时正在用的 CTNET 也一起掉线。
+
+已改为 `suspendType=0`（并在设备上同步），dim/DPMS 保留。
+
+**尚未解决**：真正的 s2idle 挂起（电池供电时）是否也会丢 modem —— 需要在电池状态下实测；
+Phosh 系统上是可用的（见 `docs/STATUS.md`）。
+
+## 至此 trixie 的移动网络状态
+
+| 能力 | 状态 |
+|---|---|
+| 移动数据（IPv4+IPv6） | ✅ 已验证（含真实 TCP 连通） |
+| 短信（发+收） | ✅ 已验证 |
+| VoLTE 通话 | ❌ 未通 |
+
+VoLTE 卡点：`81voltd`（1.2.0-2np1，已装）在建立 IMS bearer 时失败：
+
+```
+[modem0/bearer3] net link qmapmux0.1 created (mux id 2)
+couldn't start IPv4 network: pdn-ipv4-call-disallowed      (IPv6-only 卡，正常)
+couldn't start IPv6 network: call-already-present         ← 真正失败点
+81voltd: Failed to connect: ... Ipv6OnlyAllowed
+```
+
+`q6voiced` 在 trixie 上未安装（Phosh 上有通话音频路径）。下一步：
+查 Mobian port 的 `debpatches/81voltd/0001–0003`（QRTR 端口接受、bearer 创建重试、
+注册后重试）是否已在 1.2.0-2np1 里；若在，则需要对比 Phosh 上 MM 1.24.2 的 IMS bearer 建链
+顺序（`apn: IMS | ip type: ipv6 | profile id: 2`，见 `docs/HANDOFF-PLASMA.md` §四）。

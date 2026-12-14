@@ -33,16 +33,18 @@
 | 6 | 音频 | 【部分验证】 | sink「内置音频 Speaker playback」+ source「Stereo Microphones」在；`pw-play bell.oga/complete.oga` 无报错；**forky 桌面会话有人耳确认，trixie 尚未人耳确认** |
 | 7 | 传感器/自动旋转 | 【已验证】 | 发现 4 个传感器：proximity(stk2232)、ambient_light(tcs3701)、accel(lsm6dsm)、rotv；`AccelerometerOrientation="normal"`；**用户确认屏幕会跟着旋转**。前提：载入 iio-sensor-proxy 3.9 + libssc（见 §三） |
 | 8 | 指纹（含解锁） | 【未通过】 | TEE 栈在（`qsee-supplicant`、`qsee-app-loader@gfp9608` active）、`/dev/goodix_fp` 在；但 `fprintd` 拿不到 `net.reactivated.Fprint`（双实例陷阱 + 缺 polkit 策略）；录入/解锁未验证 |
-| 9 | 移动数据 | 【未通过】（trixie） | 见 §四。**Phosh 上已验证**：`CTNET:qrtr3:activated`，地址 `10.3.216.78/30` |
-| 10 | 短信 | 【未验证】 | 依赖第 9 项；`81voltd` active |
-| 11 | VoLTE 通话 | 【未验证】 | 依赖第 9 项 |
+| 9 | 移动数据 | 【已验证】（2026-12-14） | Nura/Mobian port 的 ModemManager 1.25.95 补丁版 + libqmi 1.38 之后：`CTNET:qrtr3:activated`、`qmapmux0.1` 拿到 IPv4 `10.22.192.53/30` 与 IPv6，`cn.bing.com:443` TCP 成功。见 `docs/MOBILE-DATA-2026-12-14.md` |
+| 10 | 短信 | 【已验证】（2026-12-14） | `mmcli -m 0 --messaging-create-sms` → `successfully sent the SMS`，并收到回环 SMS |
+| 11 | VoLTE 通话 | 【未通过】 | `81voltd` 建 IMS bearer 失败：IPv4 `pdn-ipv4-call-disallowed`（正常）后 IPv6 `call-already-present`；`q6voiced` 在 trixie 上未安装 |
 | 12 | 休眠/唤醒 | 【未验证】（trixie） | trixie 上 `systemd-suspend.service` 失败过一次；`modem-wakeup-off` 已修为仅 `sleep.target`，改后未复测。Phosh 上已验证 `s2idle` 92s |
 | 13 | 音量键 | 【未验证】（trixie） | forky 桌面会话已验证（用户确认）；trixie 未测 |
 | 14 | 锁屏 | 【未验证】 | 6.3.6 无 `raiselockscreenplugin`；锁屏路径未测 |
 | 15 | 中文输入 | 【未验证】 | 镜像已装 fcitx5 + chinese-addons；上屏未测 |
 
-小结：**15 项中 6 项已验证、2 项部分验证、7 项未验证/未通过**。
-距离"对齐 Phosh"还差：移动数据（连带短信/VoLTE）、指纹、以及 5 项未测。
+小结（2026-12-14 更新）：**15 项中 7 项已验证**（启动、GPU、触摸、Wi-Fi、传感器/自动旋转、
+移动数据、短信）、**1 项部分**（音频）、**2 项未通过**（指纹、VoLTE 通话）、**5 项未验证**
+（蓝牙、休眠/唤醒、音量键、锁屏、中文输入）。
+距离"对齐 Phosh"还差：VoLTE 通话（IMS bearer）、指纹、以及 5 项未测。
 
 ## 三、镜像里有什么、现场里有什么（重要）
 
@@ -66,6 +68,10 @@ D: 上的 `Plasma-Trixie-2026-12-13` 快照拍摄于 2026-12-13 21:53（本地�
 `/etc/apt/sources.list.d/sid-src.list`、`/tmp/mmbuild` 源码树、`/odm` 软链、`zstd` 等。
 
 ## 四、移动数据在 trixie 上卡在哪（已定位到具体函数）
+
+> **2026-12-14 已解决**：用 Nura/Mobian port 的 ModemManager 1.25.95 补丁集（0001–0007）
+> + libqmi 1.38 之后，移动数据与短信都通了。解决过程与构建步骤见
+> `docs/MOBILE-DATA-2026-12-14.md`。本节保留作为诊断历史。
 
 1. 干净启动后调制解调器**正常注册**：`state: registered`、`lte, 5gnr`、信号 100%、
    `packet service state: attached`。SIM 未被锁（`lock: sim-pin2` 是陈旧读数，不阻塞）。
