@@ -95,13 +95,64 @@ idleTime=300000
 **尚未解决**：真正的 s2idle 挂起（电池供电时）是否也会丢 modem —— 需要在电池状态下实测；
 Phosh 系统上是可用的（见 `docs/STATUS.md`）。
 
-## 至此 trixie 的移动网络状态
+## 至此 trixie 的移动网络状态（2026-12-14 夜更新）
 
 | 能力 | 状态 |
 |---|---|
 | 移动数据（IPv4+IPv6） | ✅ 已验证（含真实 TCP 连通） |
 | 短信（发+收） | ✅ 已验证 |
-| VoLTE 通话 | ❌ 未通 |
+| VoLTE 通话（信令） | ✅ 已验证：`dialing → ringing-out → active`，`hangup` 成功 |
+| 通话音频 | ⚠️ 未验证（`sdx55-callaudio` 报 `voice path on`，但 `q6voiced` 打开 `hw:0,4` 报 `Failed to open tx: Invalid argument`） |
+
+### 拨号的关键：`CreateCall` 之后还要 `Start`
+
+之前一直停在 `outgoing (unknown)`，原因是 **MM 的 `CreateCall` 只创建 Call 对象，不拨号**；
+必须再调 `Call.Start`：
+
+```sh
+mmcli -m 0 --voice-create-call="number=10086"     # 返回 /Call/N
+mmcli -o /org/freedesktop/ModemManager1/Call/N --start
+```
+
+之后状态机就是 `dialing (outgoing-started) → ringing-out → active`，`--hangup` 成功。
+这与 IMS、profile id、mux 都无关——之前那串 `call-already-present` 只是 IMS bearer
+与 CTNET 抢 mux 的时序问题，重试即可恢复（见下）。
+
+### IMS 与 CTNET 可以并存（QMAP 复用生效）
+
+观察到的稳定形态：
+
+```
+Bearer/0  apn ctnet  connected  qmapmux0.0  IPv4+IPv6
+Bearer/1  apn IMS    connected  qmapmux0.1  IPv6  profile id 2  multiplexed: yes
+```
+
+即 Port 的 0004（mhi_net+QRTR 默认 QMAP 复用）是真的生效了。之前 `call-already-present`
+出现在 IMS bearer 与 CTNET 同时重建时（两者都去拿同一个 mux 槽位），
+`81voltd` 自身有重试补丁（2 s 一次），等一轮就会建起来。轮询时**别连续 restart**
+ModemManager，否则 mux 槽位来不及释放。
+
+`81voltd 1.2.0-2np1` 已装；`q6voiced`（`qcom-phone-utils` 包，Phosh 上已启用）在 trixie 上
+本次才装上（`apt-get install qcom-phone-utils`，注意该包带 `qcom-modem-setup.service`，
+已 `mask` 掉避免和 port 的 modem 流程冲突），随后 `q6voiced` 进入 active。
+
+### 版本备注
+
+- 当前 trixie 上是 **ModemManager 1.24.2**（Debian 源码 + 补丁 0003–0007；0001/0002 在
+  1.24.2 上不适用），**libqmi 1.38.0**。数据、短信、拨号在这个组合下已验证。
+- 1.25.95（pin `7f0bf17`）+ 七个补丁也验证过数据与短信；拨号未在 1.25.95 上复测
+  （当时还没发现要 `--start`）。二者选一即可，建议按 port 的 pin 定版，并在重建镜像时统一。
+
+### 已知的不稳定：modem 起不来
+
+本次多次遇到 MM `enabling / power off` + `DeviceNotReady`，重启（`fastboot boot`）可恢复；
+连续用 `mmcli --reset`、PCI remove/rescan 反而会把 `mhi0` 弄没。**不要在 modem 处于
+DeviceNotReady 时反复 reset**，先重启整机。这与 `sdx55-sim` 的时序有关
+（本次日志里有时 3 分钟后才 `load mhi_net`）。
+
+## 附：早期失败记录（保留）
+
+> 以下是 12-14 傍晚的排查过程，结论已被上面的 `Call.Start` 发现取代。
 
 VoLTE 卡点：
 
