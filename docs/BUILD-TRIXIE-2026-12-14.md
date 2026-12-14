@@ -78,6 +78,33 @@ All of the 2026-12-14 fixes are in `files/` / `build/` and therefore in the root
 These match the documented container noise plus two new ones from newer packages.
 On the real device they are active or one-shots that already succeeded.
 
+## Booted on the hardware (2026-12-15 00:20 CST)
+
+The new rootfs is in use: the old trixie tree was moved to `/new-root-old`, the
+new one to `/new-root`, and `fastboot boot trial-plasma-switchroot.img` started
+it. First boot:
+
+| check | result |
+|---|---|
+| identity | hostname oneplus8pro, Debian 13.8, **1558 packages**, `root=UUID=53435945-…` |
+| session | Plasma Mobile running, `startplasma-wayland --inputmethod maliit-keyboard`, plasmashell + Firefox welcome |
+| services | greetd, NetworkManager, wpa_supplicant, dbus, logind, ModemManager, iio-sensor-proxy, hexagonrpcd-sdsp, 81voltd, sdx55-sim — **active** |
+| network | `<YOUR_TABLET_HOTSPOT>` activated, IP `192.168.7.83` |
+| failed units | dsp-firmware, grow-rootfs, qbootctl, smartmontools — **the same ones fail in the old trixie tree** (checked in its stored journal), not regressions |
+| debug | `/new-root` is `/dev/sda23[/new-root]`, so grow-rootfs' resize of the root path fails only under the trial boot; formal boot (P4) has `/` |
+
+### Found on the first boot: `fprintd.service` was not enabled
+
+The PAM fingerprint path calls fprintd over the system bus; with the unit
+disabled, D-Bus tried to activate the service file directly and the activation
+failed with `Permission denied`, so pam_fprintd reported
+`GetDevices failed: Failed to execute program net.reactivated.Fprint`.
+(`systemctl start fprintd` works; D-Bus activation does not.) The old tree only
+worked because fprintd had been started by hand during the debugging session.
+
+Fixed in `build/61-enable-units.sh` (now enables and verifies `fprintd.service`);
+enabled on the live new rootfs as well.
+
 ## Snapshot
 
 | item | value |
