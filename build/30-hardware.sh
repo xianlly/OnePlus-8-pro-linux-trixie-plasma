@@ -30,7 +30,18 @@ chroot_run "$ROOT" apt-get install -y \
     modemmanager network-manager bluetooth bluez \
     pipewire pipewire-pulse wireplumber \
     iio-sensor-proxy alsa-ucm-conf alsa-utils \
+    qcom-phone-utils \
     systemd-timesyncd 2>&1 | tail -5
+
+# qcom-phone-utils ships q6voiced (the QDSP6 voice-call audio daemon used by the
+# call audio path) and also qcom-modem-setup.service. The port brings the SDX55
+# up with its own sdx55-sim/sdx55-rfsd scripts; mask Mobian's helper so nothing
+# owns the modem bring-up twice (proven on the device 2026-12-14).
+if [ -e "$ROOT/usr/lib/systemd/system/qcom-modem-setup.service" ]; then
+    mkdir -p "$ROOT/etc/systemd/system"
+    ln -sf /dev/null "$ROOT/etc/systemd/system/qcom-modem-setup.service"
+    echo "  masked qcom-modem-setup.service"
+fi
 
 say "fastrpc user/group"
 chroot_run "$ROOT" getent group fastrpc >/dev/null || chroot_run "$ROOT" groupadd -r fastrpc
@@ -109,16 +120,24 @@ if ! chroot_run "$ROOT" ldd /usr/libexec/iio-sensor-proxy 2>/dev/null | grep -q 
 fi
 
 # ModemManager: the modem's data port is mhi_hwip0 driven by mhi_net, and only
-# the Nura-patched ModemManager knows that driver name. trixie has 1.24.0 (no
-# mhi_net) and the patched 1.24.2-2 deb cannot be installed there: it Depends
-# libc6 (>= 2.42) while trixie ships glibc 2.41, so apt refuses and a plain
-# "|| warn" would silently ship an image whose mobile data cannot work:
-#   failed to connect modem: Unsupported QMI kernel driver ... : mhi_net
-# The plugin itself links fine against 2.41, so carry the host's copy.
+# the patched ModemManager knows that driver name. trixie has 1.24.0 (no
+# mhi_net) and the patched forky deb (1.24.2-2) cannot be installed there: it
+# Depends libc6 (>= 2.42) while trixie ships glibc 2.41.
+#
+# 2026-12-14: proven on the hardware that the patched *plugin alone is not
+# enough*. With the host's plugin copied in, the port is accepted
+# (ports: mhi_hwip0 (net), qrtr3 (qmi)) but every WDS call still failed:
+#   QMI protocol error (70): 'InvalidOperation'   (before the 0003 patch)
+#   call-already-present                           (before 0004)
+# What works: the Mobian port's ModemManager at pin 7f0bf17 (1.25.95) with
+# patches 0001-0007 (or Debian's 1.24.2 with 0003-0007), built on the phone
+# against trixie's glibc, plus libqmi 1.38. See docs/MOBILE-DATA-2026-12-14.md.
+# Put the built debs in $DEBS as modemmanager_*_mhi-net*.deb; the loop above
+# installs them. The plugin copy below stays only as a visible last resort.
 MMPLUG=/usr/lib/aarch64-linux-gnu/ModemManager/libmm-plugin-qcom-soc.so
 if [ -f "$ROOT$MMPLUG" ] && ! chroot_run "$ROOT" grep -qa mhi_net "$MMPLUG" 2>/dev/null; then
     if [ -f "$MMPLUG" ]; then
-        say "ModemManager without mhi_net -> carrying the host's qcom-soc plugin"
+        say "ModemManager without mhi_net -> carrying the host's qcom-soc plugin (NOT enough for mobile data — install the patched daemon deb)"
         [ -f "$MMPLUG.orig" ] || cp -a "$ROOT$MMPLUG" "$ROOT$MMPLUG.dist" 2>/dev/null || true
         cp -a "$MMPLUG" "$ROOT$MMPLUG"
         chroot_run "$ROOT" grep -qa mhi_net "$MMPLUG" \
