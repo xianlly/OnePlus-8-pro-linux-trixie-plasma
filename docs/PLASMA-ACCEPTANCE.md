@@ -32,7 +32,7 @@
 | 5 | 蓝牙 | 【未验证】 | Phosh 上已验证（hci0 UP）；trixie 上未测 |
 | 6 | 音频 | 【部分验证】 | sink「内置音频 Speaker playback」+ source「Stereo Microphones」在；`pw-play bell.oga/complete.oga` 无报错；**forky 桌面会话有人耳确认，trixie 尚未人耳确认** |
 | 7 | 传感器/自动旋转 | 【已验证】 | 发现 4 个传感器：proximity(stk2232)、ambient_light(tcs3701)、accel(lsm6dsm)、rotv；`AccelerometerOrientation="normal"`；**用户确认屏幕会跟着旋转**。前提：载入 iio-sensor-proxy 3.9 + libssc（见 §三） |
-| 8 | 指纹（含解锁） | 【部分验证】（2026-12-14） | trixie 补齐 D-Bus 策略 + polkit 动作 + 状态目录后：`GetDevices` → `Device/0`；`fprintd-enroll -f right-thumb mobian` → `enroll-completed`（重录一次后）；**`fprintd-verify` → `verify-match`** ✅。**锁屏解锁未做**（Plasma 锁屏 + PAM `fingerprint-auth` 尚未配置/验证） |
+| 8 | 指纹（含解锁） | 【部分验证】（2026-12-14） | **录入和验证已通过**：`fprintd-enroll` → `enroll-completed`，重录后 `fprintd-verify` → `verify-match`。**锁屏**：`kde-fingerprint` PAM 已跑，`finger-needed`/`finger-present` 信号正常，`goodix-fp-overlay` 已编译安装并报 `lockscreen overlay: allowed`，**但锁屏上看不到光圈、按了不解锁**（未解锁时可见）。见 `docs/FINGERPRINT.md` |
 | 9 | 移动数据 | 【已验证】（2026-12-14） | Nura/Mobian port 的 ModemManager 1.25.95 补丁版 + libqmi 1.38 之后：`CTNET:qrtr3:activated`、`qmapmux0.1` 拿到 IPv4 `10.22.192.53/30` 与 IPv6，`cn.bing.com:443` TCP 成功。见 `docs/MOBILE-DATA-2026-12-14.md` |
 | 10 | 短信 | 【已验证】（2026-12-14） | `mmcli -m 0 --messaging-create-sms` → `successfully sent the SMS`，并收到回环 SMS |
 | 11 | VoLTE 通话 | 【已验证（信令+音频路径）】 | **信令**：`--voice-create-call` + `--start` → `dialing → ringing-out → active`，`--hangup` 成功。**音频路径**：CS-Voice PCM (hw:0,14) 在通话中 `RUNNING`，owner = `sdx55-callaudio`；`q6voiced` 用错误设备号且会抢 PCM，已禁用。**人耳听感尚未确认** |

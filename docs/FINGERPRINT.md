@@ -124,10 +124,32 @@ Deleting and re-enrolling (8 clean `enroll-stage-passed`, no retries) then gave
 `Verify result: verify-match (done)` with rc 0. So enrollment and verification
 both work; the first template was simply not good enough.
 
-**Still open**: unlocking the lock screen with the finger (Plasma lock screen +
-PAM `fingerprint-auth`), and the touchscreen/framebuffer grants the driver needs
-(`DeviceAllow=/dev/goodix_fp`, `char-tee`, `char-input`, `/dev/fb0`,
-`StateDirectory=goodix-oplus` in the drop-in).
+## Lock-screen unlock (2026-12-14): signals work, ring not visible yet
+
+What is in place on trixie now:
+
+- `libpam-fprintd` installed; `/etc/pam.d/kde`, `kde-fingerprint`, `kde-smartcard`
+  copied from the kscreenlocker package's `/usr/lib/pam.d/` (PAM resolves the
+  module path relative to those and looked in `/usr/lib/security/`, which does
+  not exist — the standard `/etc/pam.d` location works).
+- `goodix-fp-overlay` built from the Nura source
+  (`fingerprint/overlay`): needed `layer-shell-qt` headers (built 6.3.4-1 from
+  the trixie source package), `plasma-wayland-protocols` + the
+  `kde-lockscreen-overlay-v1.xml` from 1.23.0. Installed to `/usr/bin` with the
+  `.desktop` autostart entry and the systemd user drop-in `restart.conf`.
+- Running it with `GOODIX_FP_OVERLAY_DEBUG=1` prints
+  `lockscreen overlay: allowed` and follows fprintd: `finger-needed=1` within
+  1 s of locking, then `finger-present=1` when the finger is put down.
+
+What is **not** working yet: the ring is not visible on the lock screen (it is
+visible while unlocked), so the sensor stays dark and the finger does not
+unlock. The protocol XML says `allow` "should be called while the surface is
+unmapped"; the overlay calls it once right after `show()`. KWin 6.3.6 offers
+the interface (the `allowed` line comes from `isActive()`), so the remaining
+task is the allow/mapping timing or the surface type KWin expects. Restarting
+the overlay while locked did not change it.
+
+## Still open
 
 ## Files involved
 
