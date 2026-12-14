@@ -6,6 +6,36 @@
 
 ---
 
+## 〇、2026-12-14 更新（先读这一段；下面正文是 12-13 上午的原始状态）
+
+> §五、§七 的结论已被 2026-12-13 晚的对照实验**取代**。
+> 现行验收总表见 **`docs/PLASMA-ACCEPTANCE.md`**，工作计划见 **`docs/PLAN-2026-12-14.md`**。
+
+1. **"上游阻塞"已被绕过，不是等上游修**：forky 的 Plasma Mobile **6.7.4** 确实因
+   `raiselockscreenplugin` 不可用（§七 的判断对 6.7.4 成立）；但 **trixie 的
+   Plasma Mobile 6.3.6 根本没有这个插件**（0 条相关日志、插件目录不存在），
+   开机后触控直接可用、自动旋转可用、plasmashell 4% CPU 稳定运行。
+   **产品基线因此改为 trixie**（`build/10-bootstrap.sh`、`15-base-config.sh` 的
+   默认 `SUITE` 已改成 `trixie`，forky 保留为 `SUITE=forky` 对照）。
+2. **trixie 上已验证**：启动、GPU、触摸、Wi-Fi、传感器 + 自动旋转。
+   部分验证：音频（sink/source 在、`pw-play` 成功，trixie 上未人耳确认）。
+   未通过：**指纹**（fprintd 抢不到 `net.reactivated.Fprint`、缺 polkit 策略）、
+   **移动数据**（QMI `InvalidOperation`，详见 ACCEPTANCE §四）。
+   未验证：蓝牙、短信、VoLTE、休眠/唤醒、音量键、锁屏、中文输入。
+3. **移动数据的真正缺口**：trixie 自带 ModemManager **1.24.0** 的 qcom-soc 插件不认识
+   `mhi_net`；forky 的补丁版 **1.24.2** 依赖 `libc6 (>= 2.42)` 而 trixie 是 2.41，装不上。
+   本机重编 1.24.2 并给插件补 `mhi_net` 分支后，端口被接受但
+   `WDS Start Network: QMI error (70) InvalidOperation` —— 仍需 port 的完整补丁序列。
+   （同一硬件/SIM 在 Phosh 上正常：`CTNET:qrtr3:activated`，`10.3.216.78/30`。）
+4. **trixie 的 `iio-sensor-proxy` 3.7 没有 libssc**（trixie 里也没有 `libssc2` 包）→ 传感器
+   永不出现。已改为搬运宿主的 **3.9 + libssc.so.2**，并在 `62-verify.sh` 断言 libssc。
+5. **现场**：设备当前跑 **Phosh**（日常系统，移动数据正常）；`/new-root` = trixie；
+   `/new-root-forky` = forky + 桌面外壳。启动方式仍是 `fastboot boot`（未写启动分区）。
+6. 其余修掉的缺陷（support 包、固件闭包、ota-fetch、hexagonrpcd 路径、时间同步、
+   CRLF、stage 62 断言、modem-wakeup 单元）见 `PLASMA-ACCEPTANCE.md` §六。
+
+---
+
 ## 一、任务定义
 
 **目标**：在现有 Mobian(forky) + Phosh 已验收的设备上，构建一套 **Plasma Mobile** 环境，功能成熟度对齐 Phosh。
@@ -107,6 +137,10 @@ C:\Users\xiany\Desktop\oneplus-instantnoodlep-nura-unofficial-main\oneplus-insta
 
 ## 五、Plasma 侧的差距清单（"与 Phosh 一致"要逐项关闭）
 
+> **2026-12-14 注**：本表记录的是 12-13 上午的 forky/6.7.4 现状，**已被取代**。
+> trixie/6.3.6 的逐项状态见 `docs/PLASMA-ACCEPTANCE.md` §二：
+> 触摸、自动旋转已可用；指纹与移动数据仍未通过。
+
 | # | 功能 | Phosh 现状 | Plasma 现状 | 需要做什么 | 预估风险 |
 |---|---|---|---|---|---|
 | 1 | 启动 / 登录 | greetd + phrog 登录器 → phosh | 可进 Plasma（Desktop 会话稳定；Mobile 外壳点击失效） | 见 §七 | 中 |
@@ -173,6 +207,10 @@ systemctl -M trial --failed
 ---
 
 ## 七、关于 Plasma Mobile 外壳的【上游阻塞】
+
+> **2026-12-14 注**：本节的 A/B/C/D 方案针对 **forky 的 6.7.4**，判断准确但已不必执行——
+> **trixie 的 6.3.6 没有 `raiselockscreenplugin`**，外壳开箱可用。
+> 详见 `docs/TRIXIE-CONTROL-2026-12-13.md`。保留本节作为 6.7.4 的取证记录。
 
 现状：`raiselockscreenplugin` 反复重建全屏覆盖层，吞掉所有点击。可选应对：
 

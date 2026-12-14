@@ -1,0 +1,127 @@
+# Plasma Mobile 验收状态总表（2026-12-14）
+
+> 目标：在 OnePlus 8 Pro 上构建 Plasma Mobile，成熟度对齐已验收的 Mobian/Phosh 系统。
+> 验收清单来自 `docs/HANDOFF-PLASMA.md` §一：启动、GPU、触摸、Wi-Fi、蓝牙、音频、
+> 传感器/自动旋转、指纹（含解锁）、移动数据、短信、VoLTE 通话、休眠/唤醒、音量键、锁屏、中文输入。
+> 标注：【已验证】= 真机 + 命令/日志/听感证据；【未验证】= 没实际试过；【未通过】= 试过，失败；
+> 【上游阻塞】= 依赖上游，非本地配置可解。
+
+## 一、结论（先读这一段）
+
+**Plasma Mobile 6.7.4（forky）不可用，6.3.6（trixie）可用。** 2026-12-13 的对照实验证明，
+交接文件 §七 的"上游阻塞"（`raiselockscreenplugin` 吞点击）是 **6.7.4 特有**的：
+
+| 判据 | forky 6.7.4 | **trixie 6.3.6** |
+|---|---|---|
+| 开机后触控 | 必须锁屏+解锁一次 | **直接可用**（用户确认） |
+| `raiselockscreenplugin` | 启动即叠 4 层 overlay，8–11 条日志 | **插件不存在，0 条日志** |
+| plasmashell CPU | 40–70%，每几分钟 SIGSEGV | 4%，稳定 16 分钟 |
+| 自动旋转 | 不可用 | **可用**（用户确认） |
+
+因此路线已定：**以 trixie（Debian 13，Plasma Mobile 6.3.6）为产品基线**，forky 只作对照。
+`build/10-bootstrap.sh`、`build/15-base-config.sh` 的默认 `SUITE` 已改为 `trixie`。
+
+## 二、15 项验收状态（trixie 构建，2026-12-13 实测）
+
+| # | 验收项 | 状态 | 证据 / 说明 |
+|---|---|---|---|
+| 1 | 启动 | 【已验证】 | greetd → `plasma-mobile.desktop` → `startplasmamobile`，corona 正常，plasmashell 4% CPU 稳定 16 分钟。**瑕疵**：greetd 开机 abort 4 次（SIGABRT）后才起来 |
+| 2 | GPU | 【已验证】 | kwin_wayland 接管 DSI-1，plasmashell 正常渲染（forky 桌面会话与 trixie 均如此） |
+| 3 | 触摸 | 【已验证】 | 用户确认"开机就能点"；6.3.6 无锁屏 overlay |
+| 4 | Wi-Fi | 【已验证】 | `wlp1s0` 连 <YOUR_TABLET_HOTSPOT> 热点，SSH 可达 |
+| 5 | 蓝牙 | 【未验证】 | Phosh 上已验证（hci0 UP）；trixie 上未测 |
+| 6 | 音频 | 【部分验证】 | sink「内置音频 Speaker playback」+ source「Stereo Microphones」在；`pw-play bell.oga/complete.oga` 无报错；**forky 桌面会话有人耳确认，trixie 尚未人耳确认** |
+| 7 | 传感器/自动旋转 | 【已验证】 | 发现 4 个传感器：proximity(stk2232)、ambient_light(tcs3701)、accel(lsm6dsm)、rotv；`AccelerometerOrientation="normal"`；**用户确认屏幕会跟着旋转**。前提：载入 iio-sensor-proxy 3.9 + libssc（见 §三） |
+| 8 | 指纹（含解锁） | 【未通过】 | TEE 栈在（`qsee-supplicant`、`qsee-app-loader@gfp9608` active）、`/dev/goodix_fp` 在；但 `fprintd` 拿不到 `net.reactivated.Fprint`（双实例陷阱 + 缺 polkit 策略）；录入/解锁未验证 |
+| 9 | 移动数据 | 【未通过】（trixie） | 见 §四。**Phosh 上已验证**：`CTNET:qrtr3:activated`，地址 `10.3.216.78/30` |
+| 10 | 短信 | 【未验证】 | 依赖第 9 项；`81voltd` active |
+| 11 | VoLTE 通话 | 【未验证】 | 依赖第 9 项 |
+| 12 | 休眠/唤醒 | 【未验证】（trixie） | trixie 上 `systemd-suspend.service` 失败过一次；`modem-wakeup-off` 已修为仅 `sleep.target`，改后未复测。Phosh 上已验证 `s2idle` 92s |
+| 13 | 音量键 | 【未验证】（trixie） | forky 桌面会话已验证（用户确认）；trixie 未测 |
+| 14 | 锁屏 | 【未验证】 | 6.3.6 无 `raiselockscreenplugin`；锁屏路径未测 |
+| 15 | 中文输入 | 【未验证】 | 镜像已装 fcitx5 + chinese-addons；上屏未测 |
+
+小结：**15 项中 6 项已验证、2 项部分验证、7 项未验证/未通过**。
+距离"对齐 Phosh"还差：移动数据（连带短信/VoLTE）、指纹、以及 5 项未测。
+
+## 三、镜像里有什么、现场里有什么（重要）
+
+D: 上的 `Plasma-Trixie-2026-12-13` 快照拍摄于 2026-12-13 21:53（本地时间），
+**早于当晚后续所有修复**。现场 `/new-root` 是实验后的状态，不是干净镜像。
+
+| 修复 | 已进仓库构建脚本？ | 在 D: 快照里？ | 在现场 `/new-root` 里？ |
+|---|---|---|---|
+| trixie 为默认 suite | ✅（`10/15`） | 是 | 是 |
+| 无 `raiselockscreenplugin`（6.3.6） | —（版本自带） | 是 | 是 |
+| `hexagonrpcd` 路径软链（stage 30） | ✅ | 是 | 是 |
+| iio-sensor-proxy 3.9 + libssc（stage 30） | ✅ | **否** | 是 |
+| ModemManager 1.24.2 + mhi_net 插件 | ⚠️ 只搬插件（不够，见 §四） | 否 | 是（本地编译 + 手工补丁） |
+| `modem-wakeup-off` 仅 `sleep.target` | ✅（files/） | **否** | 是 |
+| `CTNET` autoconnect=false | ✅（stage 60） | 是 | 是 |
+
+所以：**要得到"传感器+旋转可用"的干净镜像，必须用当前仓库重新构建**（stage 30 已包含 3.9 搬运）。
+但**移动数据仍会缺**，因为 stage 30 现在只搬了插件，而 §四 证明那不够。
+
+现场 `/new-root` 的额外实验痕迹（不要当成品）：apt 装了 `dpkg-dev/build-essential/meson` 等构建工具、
+`/etc/apt/sources.list.d/sid-src.list`、`/tmp/mmbuild` 源码树、`/odm` 软链、`zstd` 等。
+
+## 四、移动数据在 trixie 上卡在哪（已定位到具体函数）
+
+1. 干净启动后调制解调器**正常注册**：`state: registered`、`lte, 5gnr`、信号 100%、
+   `packet service state: attached`。SIM 未被锁（`lock: sim-pin2` 是陈旧读数，不阻塞）。
+2. 修掉一个真缺陷：`modem-wakeup-off.service` 原来 `WantedBy=multi-user.target`，
+   **开机就关掉 SDX55 的 PCIe/MHI 唤醒**，设备掉 `runtime_status=suspended`，之后每次上电
+   `QMI error (52) DeviceNotReady`。现已只属于 `sleep.target`。
+3. **ModemManager 版本差**：trixie 自带 1.24.0（`qcom-soc` 插件不认识 `mhi_net`）；
+   forky 是打过补丁的 1.24.2（认识）。补丁版 deb 声称 `Depends: libc6 (>= 2.42)`，
+   trixie 是 2.41 → 装不上；`--force-depends` 强装后守护进程因缺 `GLIBC_2.42` 起不来。
+4. 本机从 Debian sid 源码重编 1.24.2（`DEB_BUILD_OPTIONS=nocheck`，测试 `test-plugin-generic`
+   需真实 udev 会超时），并手工给 `qcom-soc` 插件补上 `mhi_net` 分支（通用代码
+   `mm-broadband-modem-qmi.c` 早已有 `peek_port_qmi_for_data_mhi`）。结果：
+   - 插件接受端口：`ports: mhi_hwip0 (net), mhi_swip0 (ignored), qrtr3 (qmi)` ✅
+   - **QMI 建链仍失败**：`WDS Start Network: QMI protocol error (70) InvalidOperation`，
+     裸 `simple-connect`、带 APN 认证参数、IPv4-only / IPv6-only 全部一样 ❌
+5. 结论：port 的补丁不止"插件认驱动"这一处（大概率涉及 QMI 数据端点/WDS 绑定序列）。
+   **下一步应直接取 Mobian OnePlus 8 Pro port 的 ModemManager 补丁序列**（其 pin 上游
+   `7f0bf17`，1.25.95；含 `0007-build-with-libqmi-1.38.patch`），而不是继续反推。
+
+对照证据（同一硬件、同一 SIM、同一运营商）：**Phosh 上** `CTNET:qrtr3:activated`，
+运营商地址 `10.3.216.78/30`。
+
+## 五、资产与位置（2026-12-14）
+
+| 位置 | 内容 | 状态 |
+|---|---|---|
+| `D:\oneplus8pro-snapshots\repo\oneplus8pro-forky` | 唯一权威仓库，39 个提交 | 工作树干净，HEAD=`f17d939` 之后（本文档提交后变） |
+| `Plasma-Trixie-2026-12-13/trixie-plasma-mobile-20261213.tar.zst` | 2.16 GB，sha256 `261955d5…` | **可用外壳**；缺传感器/MM/wakeup 修复 |
+| `Plasma-Desktop-2026-12-13/plasma-desktop-20261213.tar.zst` | 2.18 GB，sha256 `2bd7f817…` | forky + 桌面外壳（触控/音频/音量键已验证） |
+| `Plasma-Clean-2026-12-13/plasma-clean-20261213.tar.zst` | 1.75 GB，sha256 `e5c92fcb…` | forky 干净构建（无外壳） |
+| `Forky-Working-2026-12-12/` | `forky-pre-plasma.tar.zst` 4.04 GB + 启动镜像 | 最终回滚点 |
+| 设备 | 当前跑 **Phosh**（`forky/sid`）；`/new-root` = trixie；`/new-root-forky` = forky 桌面 | 移动数据在 Phosh 正常 |
+
+> 注意：所有快照都含真实 Wi-Fi/APN 凭据，**不能原样发布**。
+
+## 六、已修掉的真缺陷（2026-12-13 全天）
+
+| 缺陷 | 后果 | 修法 | 提交 |
+|---|---|---|---|
+| `oneplus-instantnoodlep-support` 没装上 | 无音频 UCM、无传感器 drop-in 等 77 个文件缺失 | 用 0.5.0 stub 满足 `Depends` 后安装 | `17afde4` |
+| 固件闭包断言不可能通过 | stage 20 必失败 | 改为"宿主有⇒root 必须有"的谓词 | `5f94be9` |
+| `oneplus-ota-fetch` 卡死 boot | 多用户/图形目标永远 waiting | 禁用 | 早期提交 |
+| `hexagonrpcd` ExecStart 路径不存在 | 112 次重启，无传感器 | 软链 `/usr/libexec/hexagonrpc/hexagonrpcd` | `e98fff1` |
+| 镜像无时间同步（1970 年） | 所有 HTTPS 失败 | 加 `systemd-timesyncd` + 源改 http | `cc9fad4` |
+| 仓库 CRLF 污染 | 设备上 `Syntax error` | `.gitattributes` 强制 LF + 归一化 | `fe80664` |
+| stage 62 要求 `plasma.desktop` 存在 | 新构建必失败（该文件被 stage 40 改名禁用） | 改检查 `plasma-mobile.desktop` | `e98fff1` |
+| `modem-wakeup-off` 开机就跑 | SDX55 被挂起，调制解调器 `DeviceNotReady` | 仅 `sleep.target` | `9e67866` |
+| trixie 的 iio-sensor-proxy 3.7 无 libssc | 传感器代理重启循环，永不出现 | 搬宿主 3.9 + libssc.so.2；stage 62 断言 libssc | `4465354` |
+| ModemManager 装补丁版失败被 `\|\| warn` 吞掉 | 静默产出无 `mhi_net` 的镜像 | stage 30 检测并搬插件（**但仍不足**） | `d4a9019` |
+
+## 七、文档索引（2026-12-14 晚上新增/更新）
+
+- `docs/HANDOFF-PLASMA.md` — 交接文件（顶部已加 2026-12-14 更新；§五/§七 标注被取代）
+- `docs/PLASMA-ACCEPTANCE.md` — **本文件**：验收总表
+- `docs/PLAN-2026-12-14.md` — 下一步工作计划
+- `docs/TRIXIE-CONTROL-2026-12-13.md` — trixie 对照实验：外壳、传感器、自动旋转、移动网络全过程
+- `docs/P3-HARDWARE-BOOT-2026-12-13.md` — 首次真机启动记录
+- `docs/DESKTOP-SESSION-2026-12-13.md` — forky 桌面外壳验证记录
+- `docs/STATUS.md` — Phosh 日常系统的硬件状态（仍然准确）

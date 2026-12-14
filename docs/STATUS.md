@@ -1,5 +1,11 @@
 # Hardware status — measured, not assumed
 
+> **2026-12-14**: this table is the **Phosh** system on `/` (Debian forky), which is the
+> working daily driver and where mobile data is verified. The Plasma Mobile build is a
+> separate root (`/new-root`, Debian trixie, Plasma Mobile 6.3.6); its per-item state is in
+> [PLASMA-ACCEPTANCE.md](PLASMA-ACCEPTANCE.md).
+
+
 Verified on an **IN2020** (OnePlus 8 Pro, `instantnoodlep`), December 2026.
 Values marked as examples are from that device; MAC/IP/serial are anonymised.
 
