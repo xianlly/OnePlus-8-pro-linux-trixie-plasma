@@ -115,6 +115,17 @@ if grep -q '^auth.*pam_kwallet5' "$ROOT/etc/pam.d/kde-fingerprint"; then
     die "auth pam_kwallet5 in kde-fingerprint blocks the fingerprint unlock"
 fi
 
+say "goodix-fp-overlay (the ring over the lock screen)"
+# A Nura-source binary, built on the device 2026-12-14 (see patches/README.md);
+# without it the fingerprint works but the lock screen shows no light.
+for f in /usr/bin/goodix-fp-overlay \
+         /etc/xdg/autostart/goodix-fp-overlay.desktop \
+         /usr/share/applications/goodix-fp-overlay.desktop \
+         '/usr/lib/systemd/user/app-goodix\x2dfp\x2doverlay@autostart.service.d/restart.conf'; do
+    [ -e "$ROOT$f" ] || die "missing $f (should come from files/)"
+done
+echo "  overlay present"
+
 say "Plasma Mobile lock screen: unlock on fingerprint success"
 qml="$ROOT/usr/share/plasma/shells/org.kde.plasma.mobileshell/contents/lockscreen/LockScreenState.qml"
 if [ -f "$qml" ]; then

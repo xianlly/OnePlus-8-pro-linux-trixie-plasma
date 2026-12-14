@@ -105,6 +105,24 @@ worked because fprintd had been started by hand during the debugging session.
 Fixed in `build/61-enable-units.sh` (now enables and verifies `fprintd.service`);
 enabled on the live new rootfs as well.
 
+### Found later the same boot: `goodix-fp-overlay` was not in the repo
+
+The fingerprint enrolled fine (`enroll-completed`), but pressing the sensor
+produced no ring: the overlay binary and its autostart entry were only ever
+built/installed on the old trixie tree, never put in `files/`. The clean rootfs
+had no `/usr/bin/goodix-fp-overlay`.
+
+Copied the four files from the old tree into `files/` (binary, the XDG autostart
+entry, the applications entry with `X-KDE-Wayland-Interfaces`, the systemd user
+drop-in `restart.conf`); stage 35 now asserts all four exist. On the live new
+rootfs they were copied and the overlay started; lock-screen fingerprint then
+worked (ring + unlock, user-confirmed).
+
+**Consequence for the snapshot**: `plasma-trixie-20261214.tar.zst` (d2a699e9…)
+was built before these two fixes, so it lacks `fprintd.service` enabled and the
+overlay. A clean rebuild after the two commits produces the fixed image — the
+snapshot has to be regenerated then.
+
 ## Snapshot
 
 | item | value |
