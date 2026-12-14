@@ -38,14 +38,14 @@
 | 11 | VoLTE 通话 | 【已验证（信令+音频路径）】 | **信令**：`--voice-create-call` + `--start` → `dialing → ringing-out → active`，`--hangup` 成功。**音频路径**：CS-Voice PCM (hw:0,14) 在通话中 `RUNNING`，owner = `sdx55-callaudio`；`q6voiced` 用错误设备号且会抢 PCM，已禁用。**人耳听感尚未确认** |
 | 12 | 休眠/唤醒 | 【未验证】（trixie） | trixie 上 `systemd-suspend.service` 失败过一次；`modem-wakeup-off` 已修为仅 `sleep.target`，改后未复测。Phosh 上已验证 `s2idle` 92s |
 | 13 | 音量键 | 【已验证】（用户，2026-12-14） | 用户实测"音量键正常"（trixie） |
-| 14 | 锁屏 | 【未验证】 | 6.3.6 无 `raiselockscreenplugin`；锁屏界面正常，指纹解锁未通（见第 8 项） |
-| 15 | 中文输入 | 【未通过】（用户，2026-12-14） | 用户实测：**Plasma 自带屏幕键盘无法正常唤起**。**原因已定位**：stage 50 在 Plasma 会话里设了 `QT_IM_MODULE=fcitx` + fcitx5 自启，Qt 应用走 fcitx D-Bus 而不走 Wayland text-input，KWin 的虚拟键盘（`Keyboards.KWinVirtualKeyboard`）不会被触发。**已改**：删掉会话里的 fcitx5 环境与自启，改由 KWin 拉起 maliit-keyboard；maliit 自带 `zh-hans`/`zh-hant` 布局。**待下次 trixie 启动验证** |
+| 14 | 锁屏 | 【部分验证】（2026-12-14） | 锁屏界面正常（用户上划出 PIN 界面并可解锁）；**指纹解锁未通**（见第 8 项） |
+| 15 | 中文输入 | 【已验证】（用户，2026-12-14） | 删掉 Plasma 会话里的 fcitx5 环境与自启后，KWin 拉起 maliit-keyboard（`startplasma-wayland --inputmethod maliit-keyboard`）。用户实测：**点输入框键盘能弹出，切 `zh-hans` 能打中文** |
 
-小结（2026-12-14 深夜更新）：**15 项中 9 项已验证**（启动、GPU、触摸、Wi-Fi、蓝牙、音量键、
-传感器/自动旋转、移动数据、短信）、**3 项部分**（音频听感；VoLTE 音频听感；指纹：录入+验证
-`verify-match` 已过，锁屏解锁未通）、**1 项未通过**（中文输入：屏幕键盘无法唤起）、
-**2 项未验证**（休眠/唤醒、锁屏）。
-距离"对齐 Phosh"还差：锁屏指纹光圈、中文屏幕键盘、休眠/唤醒。
+小结（2026-12-14 深夜更新）：**15 项中 10 项已验证**（启动、GPU、触摸、Wi-Fi、蓝牙、音量键、
+传感器/自动旋转、移动数据、短信、中文输入）、**4 项部分**（音频听感；VoLTE 音频听感；
+指纹：录入+验证 `verify-match` 已过，锁屏解锁未通；锁屏：界面+PIN 可用，指纹解锁未通）、
+**1 项未验证**（休眠/唤醒）。
+距离"对齐 Phosh"还差：锁屏指纹光圈、休眠/唤醒、两处音频听感。
 
 ## 三、镜像里有什么、现场里有什么（重要）
 
