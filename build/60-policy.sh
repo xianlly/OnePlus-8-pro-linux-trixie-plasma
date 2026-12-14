@@ -52,11 +52,24 @@ grep -q '^autoconnect=false' "$CTNET" 2>/dev/null && echo "  CTNET auto-connect 
     warn "CTNET autoconnect not disabled — the notification storm may return"
 
 say "power policy"
+# Automatic suspend is OFF. Measured on trixie 2026-12-14: with
+#   [AC][SuspendSession] suspendType=8 idleTime=300000
+# PowerDevil asks for suspend every 5 idle minutes. While charging the kernel
+# refuses it ("battery is charging, not suspending"), systemd-suspend.service
+# fails, and the modem is gone afterwards until a reboot (mmcli: "No modems were
+# found"; mhi0 loses its channels while mhi1 keeps bouncing M0/M1). The same
+# suspend attempt also cost the mobile data connection on the live system.
+# Suspend stays manual until the SDX55-over-suspend path is fixed (see
+# docs/TRIXIE-CONTROL-2026-12-13.md). Screen blanking/Dim can still be enabled.
 mkdir -p "$ROOT/home/mobian/.config"
 cat > "$ROOT/home/mobian/.config/powerdevilrc" <<'EOF'
 [AC][SuspendSession]
-suspendType=8
+suspendType=0
+idleTime=0
+[AC][DimDisplay]
 idleTime=300000
+[AC][DPMSControl]
+idleTime=600000
 EOF
 chroot_run "$ROOT" chown 1000:1000 /home/mobian/.config/powerdevilrc
 
