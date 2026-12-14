@@ -136,6 +136,43 @@ ModemManager，否则 mux 槽位来不及释放。
 本次才装上（`apt-get install qcom-phone-utils`，注意该包带 `qcom-modem-setup.service`，
 已 `mask` 掉避免和 port 的 modem 流程冲突），随后 `q6voiced` 进入 active。
 
+### 备选构建：Debian 1.24.2 + 补丁 0003–0007
+
+`apt-get source modemmanager` 会得到 1.24.2-2。补丁里 **0001（XMM7360）和 0002**
+（shared-qmi 解锁保护）在 1.24.2 上不打，其余 5 个（0003–0007）都能打上：
+
+```sh
+cd /tmp/mm124/modemmanager-1.24.2
+for p in /tmp/nura-mm/000[1-7]-*.patch; do
+  case "$p" in *0001*|*0002*) continue ;; esac
+  patch -p1 -l -i "$p"
+done
+meson setup build --prefix=/usr --libdir=lib/aarch64-linux-gnu --buildtype=release \
+  -Dtests=false -Dman=false -Dgtk_doc=false -Dintrospection=false -Dvapi=false \
+  -Dpolkit=permissive -Dudev=true -Dsystemd_suspend_resume=true \
+  -Dmbim=true -Dqmi=true -Dqrtr=true
+ninja -C build -j4 && ninja -C build install
+```
+
+这个组合下数据、短信、VoLTE 信令都验证过（`libqmi 1.38.0`）。**两条路选一条即可**，
+重建镜像时统一即可（当前代码是 1.24.2）。
+
+### 装 qcom-phone-utils 时的两个坑
+
+- 包里的 `qcom-modem-setup.service` 会和 port 的 `sdx55-sim` 抢 modem 初始化 →
+  `systemctl mask qcom-modem-setup.service`。
+- 如果之前因编 MM 装过 `libqmi-glib-dev` 且留下 unconfigured 状态，apt 会报
+  `rfkill ... not going to be installed`；先 `apt-get -f install -y` 再装。
+  非交互安装用了 conffile 提示，要带 `-o Dpkg::Options::=--force-confnew`。
+
+### 通话音频（未完成）
+
+`q6voiced`（`qcom-phone-utils 0.4.2`）在 trixie 上已装并 active，但每次通话都报
+`Failed to open tx: Invalid argument`（它默认打开 `hw:0,4`）。`sdx55-callaudio`
+同时在日志里报 `voice path on`。DT 是 `oneplus,instantnoodlep`，wrapper 因此用默认
+`q6voice_card=0, q6voice_device=4`。下一步：比对该设备在 Phosh 下的 PCM/UCM 配置，
+或试 `q6voiced hw:0,14` 等其它 voice PCM。
+
 ### 版本备注
 
 - 当前 trixie 上是 **ModemManager 1.24.2**（Debian 源码 + 补丁 0003–0007；0001/0002 在
