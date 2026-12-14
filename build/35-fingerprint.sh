@@ -87,4 +87,27 @@ else
     warn "could not fetch the fprintd CLI clients (enroll/verify) — not fatal"
 fi
 
+say "PAM for lock-screen fingerprint (kde-fingerprint, no blocking pam_kwallet5)"
+# libpam-fprintd supplies pam_fprintd.so. The PAM services come from files/:
+# kscreenlocker 6.3.5 ships them only in /usr/lib/pam.d (PAM then looks for
+# modules in /usr/lib/security, which does not exist on Debian arm64), and the
+# stock kde-fingerprint has "auth optional pam_kwallet5.so" which prompts for a
+# password and blocks pam_authenticate() forever after a fingerprint success.
+chroot_run "$ROOT" apt-get install -y libpam-fprintd 2>&1 | tail -3
+for f in /etc/pam.d/kde /etc/pam.d/kde-fingerprint /etc/pam.d/kde-smartcard; do
+    [ -e "$ROOT$f" ] || die "missing $f (should come from files/)"
+done
+grep -q 'pam_fprintd.so' "$ROOT/etc/pam.d/kde-fingerprint" || die "kde-fingerprint lacks pam_fprintd"
+if grep -q '^auth.*pam_kwallet5' "$ROOT/etc/pam.d/kde-fingerprint"; then
+    die "auth pam_kwallet5 in kde-fingerprint blocks the fingerprint unlock"
+fi
+
+say "Plasma Mobile lock screen: unlock on fingerprint success"
+qml="$ROOT/usr/share/plasma/shells/org.kde.plasma.mobileshell/contents/lockscreen/LockScreenState.qml"
+if [ -f "$qml" ]; then
+    grep -q 'Unlock on any success' "$qml" || die "stock lock screen QML still gates on hadPrompt"
+else
+    warn "LockScreenState.qml not found (plasma-mobile not installed yet?)"
+fi
+
 say "done"

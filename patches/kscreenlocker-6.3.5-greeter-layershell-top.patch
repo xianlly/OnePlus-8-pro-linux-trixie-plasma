@@ -1,0 +1,11 @@
+--- a/greeter/greeterapp.cpp
++++ b/greeter/greeterapp.cpp
+@@ -428,7 +428,7 @@
+     if (KWindowSystem::isPlatformWayland()) {
+         if (auto layerShellWindow = LayerShellQt::Window::get(view)) {
+             layerShellWindow->setExclusiveZone(-1);
+-            layerShellWindow->setLayer(LayerShellQt::Window::LayerOverlay);
++            layerShellWindow->setLayer(LayerShellQt::Window::LayerTop);
+             layerShellWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityExclusive);
+         }
+     }

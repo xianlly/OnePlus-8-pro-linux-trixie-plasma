@@ -124,32 +124,51 @@ Deleting and re-enrolling (8 clean `enroll-stage-passed`, no retries) then gave
 `Verify result: verify-match (done)` with rc 0. So enrollment and verification
 both work; the first template was simply not good enough.
 
-## Lock-screen unlock (2026-12-14): signals work, ring not visible yet
+## Lock-screen unlock (2026-12-14): works
 
-What is in place on trixie now:
+Building blocks in place on trixie:
 
 - `libpam-fprintd` installed; `/etc/pam.d/kde`, `kde-fingerprint`, `kde-smartcard`
-  copied from the kscreenlocker package's `/usr/lib/pam.d/` (PAM resolves the
-  module path relative to those and looked in `/usr/lib/security/`, which does
-  not exist — the standard `/etc/pam.d` location works).
-- `goodix-fp-overlay` built from the Nura source
-  (`fingerprint/overlay`): needed `layer-shell-qt` headers (built 6.3.4-1 from
-  the trixie source package), `plasma-wayland-protocols` + the
-  `kde-lockscreen-overlay-v1.xml` from 1.23.0. Installed to `/usr/bin` with the
-  `.desktop` autostart entry and the systemd user drop-in `restart.conf`.
-- Running it with `GOODIX_FP_OVERLAY_DEBUG=1` prints
-  `lockscreen overlay: allowed` and follows fprintd: `finger-needed=1` within
-  1 s of locking, then `finger-present=1` when the finger is put down.
+  are in `files/` (they come from kscreenlocker's `/usr/lib/pam.d/`, where PAM
+  resolves modules against `/usr/lib/security` — a path Debian arm64 does not
+  have).
+- `goodix-fp-overlay` built from the Nura source (`fingerprint/overlay`): needed
+  `layer-shell-qt` headers (built 6.3.4-1 from the trixie source package),
+  `plasma-wayland-protocols` + the `kde-lockscreen-overlay-v1.xml` from 1.23.0.
+  Installed to `/usr/bin` with its `.desktop` autostart entry and the systemd
+  user drop-in `restart.conf`.
 
-What is **not** working yet: the ring is not visible on the lock screen (it is
-visible while unlocked), so the sensor stays dark and the finger does not
-unlock. The protocol XML says `allow` "should be called while the surface is
-unmapped"; the overlay calls it once right after `show()`. KWin 6.3.6 offers
-the interface (the `allowed` line comes from `isActive()`), so the remaining
-task is the allow/mapping timing or the surface type KWin expects. Restarting
-the overlay while locked did not change it.
+Three problems had to be fixed after that, each one hiding the next:
 
-## Still open
+1. **The ring was hidden behind the lock screen.** kscreenlocker 6.3.5's greeter
+   sets its layer surface to the Overlay layer; our overlay is also Overlay and
+   was created earlier, so the greeter covered it. Upstream kscreenlocker!283
+   lowers the greeter to Top. Patched and rebuilt
+   (`patches/kscreenlocker-6.3.5-greeter-layershell-top.patch`, install
+   `libkscreenlocker6_*.deb`, unlock + lock to start a new greeter).
+2. **PAM succeeded but the lock screen never unlocked.** The Plasma Mobile 6.3.6
+   `LockScreenState.qml` only acts on `onSucceeded` when
+   `authenticator.hadPrompt` is true. A fingerprint (or smartcard) success is a
+   non-interactive authentication — no prompt is shown — so `hadPrompt` stays
+   false and the successful result is ignored. The patched QML in `files/`
+   unlocks on any success.
+3. **`pam_authenticate()` never returned.** `kde-fingerprint`'s stock
+   `auth optional pam_kwallet5.so` prompts for a password after the fingerprint
+   matched; the greeter's PAM worker waits in a nested event loop for a response
+   that never comes. The `files/` copy drops that one line.
+
+With those three in place: lock → `finger-needed` → ring → finger → `verify-match`
+→ `pam_fprintd` returns success → `onSucceeded` → unlock. Confirmed on the device
+by the user (fingerprint unlock works; PIN still works).
+
+Troubleshooting notes (what the journal showed along the way):
+
+- `fprintd` debug env (`G_MESSAGES_DEBUG=all` in a drop-in) prints
+  `verify_cb: result verify-match` / `verify-no-match` and the identify result.
+- `kscreenlocker_greet.debug=true` (via `/etc/xdg/QtProject/qtlogging.ini`) prints
+  `[PAM worker kde-fingerprint] Authenticate: Authentication done, result code: …`.
+- A first enrollment can be too poor to match (verify-no-match): delete
+  (`DeleteEnrolledFingers`) and re-enroll with 8 clean stages.
 
 ## Files involved
 
@@ -161,9 +180,15 @@ files/etc/systemd/system/qsee-supplicant.service(.d/nura.conf)
 files/etc/systemd/system/qsee-app-loader@.service(.d/nura.conf, .d/ta-present.conf)
 files/usr/local/bin/fprintd-daemon                              # exec wrapper for the Nura build
 files/usr/local/bin/fprintd-list, fprintd-delete                # busctl replacements
+files/etc/pam.d/kde, kde-fingerprint, kde-smartcard             # PAM services (fingerprint: no pam_kwallet5 auth)
+files/usr/share/plasma/shells/org.kde.plasma.mobileshell/contents/lockscreen/LockScreenState.qml
+                                                                # unlocks on non-interactive (fingerprint) success
+files/usr/share/dbus-1/system.d/net.reactivated.Fprint.conf      # who may own the name
+files/usr/share/polkit-1/actions/net.reactivated.fprint.device.policy  # polkit actions
+patches/kscreenlocker-6.3.5-greeter-layershell-top.patch        # ring above the lock screen
 ```
 
-Enrolled prints live in `/var/lib/fprint/<user>/goodixoplus/oplus:gfp9608/…`
-and survive reboots; they are bound to the TEE's gatekeeper credential, so
-re-flashing the TEE data can invalidate them — re-enroll if `Claim` works but
-authentication always fails.
+Enrolled prints live in `/var/lib/goodix-oplus/<user>/goodixoplus/oplus:gfp9608/…`
+(seen in the fprintd debug log) and survive reboots; they are bound to the TEE's
+gatekeeper credential, so re-flashing the TEE data can invalidate them —
+re-enroll if `Claim` works but authentication always fails.

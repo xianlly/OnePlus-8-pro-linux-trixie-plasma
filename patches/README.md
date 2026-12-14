@@ -94,6 +94,53 @@ handler patch from the Mobian port's `debpatches/iio-sensor-proxy/`.
 
 Upstream: <https://gitlab.freedesktop.org/hadess/iio-sensor-proxy>
 
+## kscreenlocker — greeter layer-shell Top (lock-screen fingerprint ring)
+
+Without this, the fingerprint ring (`goodix-fp-overlay`) is drawn under the lock
+screen: the kscreenlocker 6.3.5 greeter puts its layer surface in the Overlay
+layer, so it covers the overlay window. Upstream lowered it to Top
+(kscreenlocker!283); this is the same one-line change:
+
+```diff
+-            layerShellWindow->setLayer(LayerShellQt::Window::LayerOverlay);
++            layerShellWindow->setLayer(LayerShellQt::Window::LayerTop);
+```
+
+`patches/kscreenlocker-6.3.5-greeter-layershell-top.patch` applies to the
+trixie source package. Build it on the phone:
+
+```sh
+apt-get source kscreenlocker=6.3.5-1
+patch -p1 -d kscreenlocker-6.3.5 < patches/kscreenlocker-6.3.5-greeter-layershell-top.patch
+apt-get build-dep -y kscreenlocker
+cd kscreenlocker-6.3.5 && DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -b -uc -us -j4
+sudo dpkg -i ../libkscreenlocker6_6.3.5-1_arm64.deb   # unlock + lock to start a new greeter
+```
+
+Note: `apt-get source` picks the newest source version (sid 6.7.4 already has
+the fix); use `=6.3.5-1` and park `sid-src.list` while installing build-deps so
+apt does not resolve 6.7.4's dependencies.
+
+## Plasma Mobile lock screen — fingerprint unlock
+
+`files/usr/share/plasma/shells/org.kde.plasma.mobileshell/contents/lockscreen/LockScreenState.qml`
+is the stock 6.3.6 file with one change: `onSucceeded()` no longer gates on
+`authenticator.hadPrompt`. A fingerprint/smartcard authentication is
+non-interactive — no prompt is shown, so `hadPrompt` stays false and the stock
+QML would receive the successful PAM result and *not* unlock.
+
+The same file is also shipped by the `plasma-mobile` package; the overlay in
+`files/` wins because the build stages copy `files/` over the rootfs.
+
+## PAM — `kde-fingerprint` must not ask for a password
+
+`files/etc/pam.d/{kde,kde-fingerprint,kde-smartcard}` come from the
+kscreenlocker package's `/usr/lib/pam.d/`, but with the
+`auth optional pam_kwallet5.so` line removed from `kde-fingerprint`: that module
+prompts for a password ("Password:"), which blocks `pam_authenticate()` forever
+for a fingerprint (there is no password to type), so `pam_fprintd`'s success is
+never reported. `libpam-fprintd` supplies `pam_fprintd.so`.
+
 ## No kernel patches
 
 The kernel is the pmOS `sm8250` one the port ships; this repository adds no

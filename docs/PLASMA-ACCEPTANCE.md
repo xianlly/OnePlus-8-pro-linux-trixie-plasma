@@ -32,20 +32,19 @@
 | 5 | 蓝牙 | 【已验证】（用户，2026-12-14） | 用户实测"蓝牙正常"（trixie 上） |
 | 6 | 音频 | 【部分验证】 | 通话外音频：sink「内置音频 Speaker playback」+ source「Stereo Microphones」在；`pw-play` 成功（forky 桌面会话有人耳确认，trixie 未单独确认） |
 | 7 | 传感器/自动旋转 | 【已验证】 | 发现 4 个传感器：proximity(stk2232)、ambient_light(tcs3701)、accel(lsm6dsm)、rotv；`AccelerometerOrientation="normal"`；**用户确认屏幕会跟着旋转**。前提：载入 iio-sensor-proxy 3.9 + libssc（见 §三） |
-| 8 | 指纹（含解锁） | 【部分验证】（2026-12-14） | **录入和验证已通过**：`fprintd-enroll` → `enroll-completed`，重录后 `fprintd-verify` → `verify-match`。**锁屏**：`kde-fingerprint` PAM 已跑，`finger-needed`/`finger-present` 信号正常，`goodix-fp-overlay` 已编译安装并报 `lockscreen overlay: allowed`，**但锁屏上看不到光圈、按了不解锁**（未解锁时可见）。见 `docs/FINGERPRINT.md` |
+| 8 | 指纹（含解锁） | 【已验证】（2026-12-14） | 录入 `enroll-completed`、`fprintd-verify` `verify-match`、**锁屏指纹解锁成功**（用户确认）。修复链：D-Bus 策略 + polkit 动作 + 状态目录 → `goodix-fp-overlay` 编译安装 → kscreenlocker 降层 Top → 锁屏 QML 任意成功即解锁 → 去掉 `kde-fingerprint` 里阻塞的 `auth pam_kwallet5`。见 `docs/FINGERPRINT.md` |
 | 9 | 移动数据 | 【已验证】（2026-12-14） | Nura/Mobian port 的 ModemManager 1.25.95 补丁版 + libqmi 1.38 之后：`CTNET:qrtr3:activated`、`qmapmux0.1` 拿到 IPv4 `10.22.192.53/30` 与 IPv6，`cn.bing.com:443` TCP 成功。见 `docs/MOBILE-DATA-2026-12-14.md` |
 | 10 | 短信 | 【已验证】（2026-12-14） | `mmcli -m 0 --messaging-create-sms` → `successfully sent the SMS`，并收到回环 SMS |
 | 11 | VoLTE 通话 | 【已验证（信令+音频路径）】 | **信令**：`--voice-create-call` + `--start` → `dialing → ringing-out → active`，`--hangup` 成功。**音频路径**：CS-Voice PCM (hw:0,14) 在通话中 `RUNNING`，owner = `sdx55-callaudio`；`q6voiced` 用错误设备号且会抢 PCM，已禁用。**人耳听感尚未确认** |
 | 12 | 休眠/唤醒 | 【未验证】（trixie） | trixie 上 `systemd-suspend.service` 失败过一次；`modem-wakeup-off` 已修为仅 `sleep.target`，改后未复测。Phosh 上已验证 `s2idle` 92s |
 | 13 | 音量键 | 【已验证】（用户，2026-12-14） | 用户实测"音量键正常"（trixie） |
-| 14 | 锁屏 | 【部分验证】（2026-12-14） | 锁屏界面正常（用户上划出 PIN 界面并可解锁）；**指纹解锁未通**（见第 8 项） |
+| 14 | 锁屏 | 【已验证】（2026-12-14） | 锁屏界面正常，PIN 解锁正常，**指纹解锁正常**（用户确认） |
 | 15 | 中文输入 | 【已验证】（用户，2026-12-14） | 删掉 Plasma 会话里的 fcitx5 环境与自启后，KWin 拉起 maliit-keyboard（`startplasma-wayland --inputmethod maliit-keyboard`）。用户实测：**点输入框键盘能弹出，切 `zh-hans` 能打中文** |
 
-小结（2026-12-14 深夜更新）：**15 项中 10 项已验证**（启动、GPU、触摸、Wi-Fi、蓝牙、音量键、
-传感器/自动旋转、移动数据、短信、中文输入）、**4 项部分**（音频听感；VoLTE 音频听感；
-指纹：录入+验证 `verify-match` 已过，锁屏解锁未通；锁屏：界面+PIN 可用，指纹解锁未通）、
-**1 项未验证**（休眠/唤醒）。
-距离"对齐 Phosh"还差：锁屏指纹光圈、休眠/唤醒、两处音频听感。
+小结（2026-12-14 深夜更新）：**15 项中 12 项已验证**（启动、GPU、触摸、Wi-Fi、蓝牙、音量键、
+传感器/自动旋转、移动数据、短信、中文输入、指纹含解锁、锁屏）、**2 项部分**（音频听感；
+VoLTE 音频听感）、**1 项未验证**（休眠/唤醒）。
+距离"对齐 Phosh"还差：休眠/唤醒、两处音频听感。
 
 ## 三、镜像里有什么、现场里有什么（重要）
 
