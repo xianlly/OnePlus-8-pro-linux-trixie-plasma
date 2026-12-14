@@ -70,6 +70,9 @@ idleTime=0
 idleTime=300000
 [AC][DPMSControl]
 idleTime=600000
+[Battery][SuspendSession]
+suspendType=0
+idleTime=0
 EOF
 chroot_run "$ROOT" chown 1000:1000 /home/mobian/.config/powerdevilrc
 
