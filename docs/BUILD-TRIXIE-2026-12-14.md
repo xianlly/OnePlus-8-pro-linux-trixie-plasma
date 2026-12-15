@@ -172,6 +172,21 @@ problems: 0, 1558 packages, `/ root:root 755`, `/etc /usr /var root:root`,
 unsafe-path warnings, container smoke 0 warnings.
 New snapshot: `plasma-trixie-20261215-r2.tar.zst` (496d7b08…, see below).
 
+## r2 build booted on the hardware (2026-12-15 21:35)
+
+`/new-root` was swapped to the r2 build and booted with `fastboot boot`:
+
+| check | result |
+|---|---|
+| root ownership | `/ root:root 755`, `/etc /usr /var root:root` |
+| systemd-tmpfiles warnings | **0** (was 214 in the 847c95f0 build) |
+| sensors | iio-sensor-proxy **active**; HasAccelerometer / HasAmbientLight / HasProximity **true**; sensors-registry 611 entries (pre-created in the image) |
+| fprintd | enabled + active; `goodix-fp-overlay` running; no print enrolled yet |
+| session | Plasma Mobile + maliit keyboard |
+| services | greetd/NM/wpa/dbus/logind/ModemManager/hexagonrpcd/81voltd/sdx55-sim all active |
+| failed units | grow-rootfs, smartmontools only |
+| network | <YOUR_HOTSPOT> hotspot |
+
 ## Snapshot (final: 2026-12-15 r2)
 
 | item | value |
