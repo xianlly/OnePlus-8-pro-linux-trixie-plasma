@@ -162,28 +162,35 @@ Verified live on the booted tree: after `chown root:root / /etc /usr` +
 `systemd-tmpfiles --create` + reboot, `iio-sensor-proxy` came up and
 `HasAccelerometer/HasAmbientLight/HasProximity` are `true`.
 
-**Consequence**: `plasma-trixie-20261215.tar.zst` (847c95f0…) has the same
-ownership problem and is also superseded; rebuild once more from the fixed
-pipeline.
+**Regenerated again (r2)**: rebuilt from the fixed pipeline (stage 30
+`--no-same-owner` + root:root 0755, stage 62 ownership assertion, `git archive`
+push; the overlay systemd drop-in stored as
+`files/usr/lib/systemd/user/goodix-fp-overlay.restart.conf` because git through
+Windows mangled the backslash directory name). 10 stages rc=0, `62-verify.sh`
+problems: 0, 1558 packages, `/ root:root 755`, `/etc /usr /var root:root`,
+`systemd-tmpfiles --create` in the chroot creates `sensors-registry` with no
+unsafe-path warnings, container smoke 0 warnings.
+New snapshot: `plasma-trixie-20261215-r2.tar.zst` (496d7b08…, see below).
 
-## Snapshot (final: 2026-12-15)
+## Snapshot (final: 2026-12-15 r2)
 
 | item | value |
 |---|---|
-| file | `plasma-trixie-20261215.tar.zst` |
-| location | `D:\oneplus8pro-snapshots\Plasma-Trixie-2026-12-15\` and `/srv/build/` on the device |
-| size | 1,886,957,290 B (1.76 GiB) |
-| sha256 | `847c95f05a559c15b7264cfe3d38578af422bb301b937d1e5937164fea7a4490` |
+| file | `plasma-trixie-20261215-r2.tar.zst` |
+| location | `D:\oneplus8pro-snapshots\Plasma-Trixie-2026-12-15-r2\` and `/srv/build/` on the device |
+| size | 1,887,132,482 B (1.76 GiB) |
+| sha256 | `496d7b083e43dce80186372c91cc98d79a91046d6d507089300561691ad7240f` |
 | integrity | `zstd -t` OK; sha256 identical on the device and on D:, `sha256sum -c` OK |
-| unc. | 5,741,690,880 B, 141,726 entries |
+| unc. | 5,742,643,200 B, 142,344 entries |
 
 Superseded: `plasma-trixie-20261214.tar.zst` (d2a699e9…, lacks fprintd enable +
-overlay).
+overlay) and `plasma-trixie-20261215.tar.zst` (847c95f0…, root dir owned by
+mobian → no sensors).
 
 Excluded (contents only, directories kept): `/proc`, `/sys`, `/run`, `/tmp`,
 `/var/log/journal`, `/var/cache/apt/archives`. All rebuild on boot.
 
-Restore: `zstd -dc plasma-trixie-20261214.tar.zst | tar -C /mnt -xpf -` from a
+Restore: `zstd -dc plasma-trixie-20261215-r2.tar.zst | tar -C /mnt -xpf -` from a
 rescue environment, never over a root you are currently running from.
 
 **Credentials**: the snapshot contains the real Wi-Fi and APN credentials. Do not
