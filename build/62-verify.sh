@@ -99,6 +99,24 @@ for u in greetd.service ssh.service hexagonrpcd-sdsp.service iio-sensor-proxy.se
 done
 
 echo
+echo "=== root/top-level ownership (systemd-tmpfiles refuses unsafe path transitions) ==="
+if [ "$(stat -c '%U:%G' "$ROOT" 2>/dev/null)" = "root:root" ] && \
+   [ "$(stat -c '%a' "$ROOT" 2>/dev/null)" = "755" ]; then
+    echo "  ok       / root:root 755"
+else
+    printf '  BAD      / is %s %s (want root:root 755)\n' \
+        "$(stat -c '%U:%G' "$ROOT")" "$(stat -c '%a' "$ROOT")"
+    bad=$((bad+1))
+fi
+for d in etc usr var; do
+    if [ "$(stat -c '%U:%G' "$ROOT/$d" 2>/dev/null)" = "root:root" ]; then
+        echo "  ok       /$d root:root"
+    else
+        printf '  BAD      /%s is %s (want root:root)\n' "$d" "$(stat -c '%U:%G' "$ROOT/$d")"
+        bad=$((bad+1))
+    fi
+done
+
 echo "  problems: $bad"
 [ "$bad" -eq 0 ] || die "closure is not satisfied — do not ship or boot this rootfs"
 say "closure clean"

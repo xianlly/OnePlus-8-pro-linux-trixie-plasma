@@ -125,6 +125,47 @@ entries; `fprintd.service` enabled and the four overlay files are in the new roo
 New snapshot: `plasma-trixie-20261215.tar.zst` (847c95f0…, see below). The 12-14
 snapshot is marked superseded in its README.
 
+## Third finding (2026-12-15 evening): root directory owned by mobian → no sensors
+
+Booting the 2026-12-15 build: fingerprint (enrolled via Settings + lock-screen
+unlock) worked, but `iio-sensor-proxy` looped with
+`No sensors or missing kernel drivers for the sensors. Exiting`.
+`/usr/libexec/iio-sensor-proxy -v` showed the SSC reached, the registry sensor
+present, but `No 'rotv' sensor available`.
+
+`journalctl` showed the cause:
+
+```
+systemd-tmpfiles[477]: Detected unsafe path transition / (owned by mobian) → /var ...
+```
+
+The new tree's `/` (and `/etc`, `/usr`) were `mobian:mobian 0777` instead of
+`root:root 0755`; `systemd-tmpfiles` then refused to create
+`/var/lib/hexagonrpcd/sensors-registry`, the DSP had no registry at boot, and
+sensors never appeared. **Both clean rebuilds (2026-12-14 and 2026-12-15) had the
+same problem**; the older 1833-package tree (built when the repo was root-owned on
+the device) did not.
+
+Cause: the repo had been pushed with `tar -p` from /mnt/d, which carried the
+Windows uid 1000 and 0777 modes; stage 30's overlay `tar -xp` then copied those
+onto `$ROOT`, `/etc`, `/usr`.
+
+Fix:
+
+- stage 30 extracts the overlay with `--no-same-owner` and forces `/`, `/etc`,
+  `/usr`, `/var`, `/home` to root:root 0755;
+- stage 62 asserts `/` is root:root 755 and `/etc`, `/usr`, `/var` root:root;
+- push the repo with `git archive` (uid 0, modes from the index) instead of
+  `tar -p` from the Windows mount.
+
+Verified live on the booted tree: after `chown root:root / /etc /usr` +
+`systemd-tmpfiles --create` + reboot, `iio-sensor-proxy` came up and
+`HasAccelerometer/HasAmbientLight/HasProximity` are `true`.
+
+**Consequence**: `plasma-trixie-20261215.tar.zst` (847c95f0…) has the same
+ownership problem and is also superseded; rebuild once more from the fixed
+pipeline.
+
 ## Snapshot (final: 2026-12-15)
 
 | item | value |
