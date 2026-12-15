@@ -118,6 +118,13 @@ fi
 say "goodix-fp-overlay (the ring over the lock screen)"
 # A Nura-source binary, built on the device 2026-12-14 (see patches/README.md);
 # without it the fingerprint works but the lock screen shows no light.
+# The systemd user drop-in belongs in the directory systemd derives for the XDG
+# autostart entry: app-goodix\x2dfp\x2doverlay@autostart.service.d (the backslashes
+# are literal). Git through the Windows filesystem mangled that name (it became
+# U+1D5C bytes), so the file is stored under a plain name and installed here.
+install -D -m 644 "$REPO/files/usr/lib/systemd/user/goodix-fp-overlay.restart.conf" \
+    "$ROOT/usr/lib/systemd/user/app-goodix\x2dfp\x2doverlay@autostart.service.d/restart.conf" \
+    || die "could not install the overlay systemd user drop-in"
 for f in /usr/bin/goodix-fp-overlay \
          /etc/xdg/autostart/goodix-fp-overlay.desktop \
          /usr/share/applications/goodix-fp-overlay.desktop \
