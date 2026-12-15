@@ -102,8 +102,14 @@ done
 #    drop-in + tmpfiles, stable Wi-Fi MAC, initramfs hooks, device helpers
 install_deb "$DEBS/oneplus-instantnoodlep-support_2026.11.22-7_arm64.deb" \
     --no-install-recommends --allow-downgrades
-# 4. Mobian's alsa-ucm-conf: the base UCM data the device profile includes
-install_deb "$DEBS/alsa-ucm-conf_1.2.16.1-1mobian2_all.deb" --allow-downgrades
+# 4. Mobian's alsa-ucm-conf is NOT installed: it Depends libasound2t64 >= 1.2.15
+#    while trixie ships 1.2.14 (the backports 1.2.16.1 would satisfy it, but the
+#    verified 2026-12-14 tree ran Debian's 1.2.14 UCM and had identical
+#    /usr/share/alsa/ucm2 and the same /usr/share/qcom device profile, which comes
+#    from oneplus-instantnoodlep-support). The previous silent install failure
+#    was one of the reasons the clean build was not the verified tree — keep the
+#    exact verified state instead of pulling backports audio libs.
+echo "  alsa-ucm-conf: keeping Debian's 1.2.14 (mobian 1.2.16.1 needs libasound 1.2.15)"
 rm -rf "$ROOT/tmp/debs"
 
 say "locally built binaries no package owns (see build/assets.manifest)"
