@@ -187,6 +187,50 @@ New snapshot: `plasma-trixie-20261215-r2.tar.zst` (496d7b08…, see below).
 | failed units | grow-rootfs, smartmontools only |
 | network | <YOUR_HOTSPOT> hotspot |
 
+## Fourth + fifth findings (2026-12-15 late): mobile data was broken in every clean build
+
+The r2 build had sensors; the r3 build fixed that. But both still had **no mobile
+data**, and at boot they asked for a password:
+
+1. **libqmi 1.36 instead of 1.38.** The verified 12-14 tree had local libqmi
+   1.38.0-1; the clean builds only got trixie's 1.36.0-1, and with it the patched
+   ModemManager 1.24.2 fails every bearer with
+   `QMI protocol error (70): 'InvalidOperation'`. Repackaged 1.38.0-1
+   (`libqmi-glib5`, `libqmi-proxy`, `libqmi-utils`) from the old tree into
+   `$DEBS`; stage 30 installs them before the ModemManager deb; stage 62 asserts
+   `libqmi 1.38`.
+2. **`China Telecom - CTLTE` password prompt.** NM 1.52 **falls back to the next
+   connection on the same device** after an activation fails, even when that
+   profile has `autoconnect=no`. At boot CTNET auto-connects while the modem is
+   still `enabling` → 4 × `InvalidOperation` → NM tries CTLTE (`apn=ctlte`,
+   `password-flags=1`) → password prompt, and the failed activation took the modem
+   into MHI recovery (`reset failed / Recovery failed: -25`, then
+   `No modems were found`). Stage 60 now **removes every gsm profile except
+   CTNET**, requires CTNET's real password (the repo copy is `REDACTED`; set it on
+   the build host with `nmcli con mod CTNET gsm.password …`), and sets
+   `autoconnect=yes` + `autoconnect-retries=0` (retry forever through the
+   boot-time modem race). stage 62 asserts all of that.
+
+Rebuilt as r4: 10 stages rc=0, `62-verify` problems 0, 1558 packages, libqmi
+1.38.0-1, only CTNET (password present, autoconnect=yes, retries=0), root:root
+0755, 0 tmpfiles warnings in the container. Snapshot: see below.
+
+## Sixth finding (2026-12-15 23:45): CTNET auto-connect + infinite retries breaks the shell
+
+The r4 boot (libqmi 1.38, only CTNET, `autoconnect=yes`, `autoconnect-retries=0`)
+had no password prompt, sensors and fingerprint worked — but the modem sat in
+`enabling` / `DeviceNotReady` (the known instability, docs/MOBILE-DATA-2026-12-14.md),
+so NM fired a failed activation every ~2 s. Each failure raises a notification; the
+Plasma Mobile notification popups keep re-creating the mobile-shell
+**LockscreenOverlay**, and the result is a desktop that shows only the wallpaper and
+swallows every touch (the 12-13 failure mode, back). Confirmed live: setting
+`connection.autoconnect no`, removing `autoconnect-retries`, and restarting
+`plasma-plasmashell.service` restored the desktop.
+
+**Consequence**: `plasma-trixie-20261215-r4.tar.zst` (2461f425…) is superseded too.
+Stage 60 keeps CTNET `autoconnect=no` (no retries line) and stage 62 asserts that;
+mobile data is brought up by hand once the modem is ready.
+
 ## Snapshot (final: 2026-12-15 r2)
 
 | item | value |

@@ -47,10 +47,13 @@ for f in "$ROOT"/etc/NetworkManager/system-connections/*.nmconnection; do
     fi
 done
 
-# CTNET: auto-connect with infinite retries. At boot the modem is still
-# 'enabling' for a few seconds, so the first auto-activations fail with QMI
-# InvalidOperation; with the default 4 retries NM gave up and (before) fell back
-# to CTLTE. autoconnect-retries=0 means retry forever.
+# CTNET: auto-connect OFF. Do not set autoconnect=yes / autoconnect-retries=0: the
+# modem can sit in 'enabling' (DeviceNotReady) for minutes at boot (see the known
+# instability in docs/MOBILE-DATA-2026-12-14.md); with auto-connect + infinite
+# retries NM fires a failed activation every ~2 s, the notification popups keep
+# re-creating the mobile shell's LockscreenOverlay, and the result is a desktop
+# that shows only the wallpaper and swallows every touch (reproduced on r4,
+# 2026-12-15 23:45). Bring mobile data up by hand once the modem is ready.
 CTNET="$ROOT/etc/NetworkManager/system-connections/CTNET.nmconnection"
 if [ -f "$CTNET" ]; then
     # the repo copy is sanitised (password=REDACTED); the real one comes from the
@@ -59,19 +62,15 @@ if [ -f "$CTNET" ]; then
         die "CTNET has no real password in $CTNET — set it on the build host (nmcli con mod CTNET gsm.password …) before building"
     fi
     if grep -q '^autoconnect=' "$CTNET"; then
-        sed -i 's/^autoconnect=.*/autoconnect=yes/' "$CTNET"
+        sed -i 's/^autoconnect=.*/autoconnect=no/' "$CTNET"
     else
-        awk '/^\[connection\]$/{print; print "autoconnect=yes"; next} {print}' "$CTNET" > "$CTNET.tmp"
+        awk '/^\[connection\]$/{print; print "autoconnect=no"; next} {print}' "$CTNET" > "$CTNET.tmp"
         mv "$CTNET.tmp" "$CTNET"
     fi
-    if grep -q '^autoconnect-retries=' "$CTNET"; then
-        sed -i 's/^autoconnect-retries=.*/autoconnect-retries=0/' "$CTNET"
-    else
-        awk '/^\[connection\]$/{print; print "autoconnect-retries=0"; next} {print}' "$CTNET" > "$CTNET.tmp"
-        mv "$CTNET.tmp" "$CTNET"
-    fi
+    # no infinite retry loop
+    sed -i '/^autoconnect-retries=/d' "$CTNET"
     chmod 600 "$CTNET"
-    echo "  CTNET: autoconnect=yes, autoconnect-retries=0, password present"
+    echo "  CTNET: autoconnect=no, password present"
 else
     warn "CTNET.nmconnection missing — mobile data will not come up"
 fi

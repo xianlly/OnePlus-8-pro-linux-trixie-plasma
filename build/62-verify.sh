@@ -135,11 +135,11 @@ done)
 if [ -z "$extra" ]; then echo "  ok       no gsm profile besides CTNET"; else
     printf '  BAD      extra gsm profiles: %s\n' "$extra"; bad=$((bad+1)); fi
 cn="$nm/CTNET.nmconnection"
-if [ -f "$cn" ] && grep -q '^autoconnect=yes' "$cn" && grep -q '^autoconnect-retries=0' "$cn" \
+if [ -f "$cn" ] && grep -q '^autoconnect=no' "$cn" && ! grep -q '^autoconnect-retries=' "$cn" \
    && grep -q '^password=' "$cn" && ! grep -q '^password=REDACTED' "$cn"; then
-    echo "  ok       CTNET autoconnect=yes retries=0 password present"
+    echo "  ok       CTNET autoconnect=no (manual connect), password present"
 else
-    echo "  BAD      CTNET missing autoconnect/retries/password"; bad=$((bad+1))
+    echo "  BAD      CTNET must be autoconnect=no / no retries line / password present"; bad=$((bad+1))
 fi
 
 echo "  problems: $bad"
