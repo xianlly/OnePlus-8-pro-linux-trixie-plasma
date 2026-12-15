@@ -28,31 +28,53 @@ mkdir -p "$ROOT/etc/NetworkManager/system-connections"
 cp -a /etc/NetworkManager/system-connections/. "$ROOT/etc/NetworkManager/system-connections/" 2>/dev/null || true
 chmod 600 "$ROOT"/etc/NetworkManager/system-connections/* 2>/dev/null || true
 
-# CTNET is the mobile-data APN. With the patched ModemManager (docs/MOBILE-DATA)
-# it works, so it should auto-connect. The build host's other gsm profile
-# ("China Telecom - CTLTE", apn=ctlte, password-flags=1) needs an interactive
-# password; on the 2026-12-15 r2 boot its auto-activation failed and took the
-# modem into MHI recovery ("reset failed / Recovery failed: -25", "No modems were
-# found"), and the user got a password prompt for CTLTE at boot. Disable
-# auto-connect for every gsm connection except CTNET.
+# CTNET is the mobile-data APN. With the patched ModemManager + libqmi 1.38
+# (docs/MOBILE-DATA-2026-12-14.md) it works, so it should auto-connect.
+# NetworkManager 1.52 also *falls back* to the next connection on the same device
+# after an activation fails, even if that connection has autoconnect=no. The build
+# host's other gsm profile ("China Telecom - CTLTE", apn=ctlte, password-flags=1)
+# needs an interactive password: at the 2026-12-15 r2/r3 boots the prompt came up,
+# and its failed activation took the modem into MHI recovery ("reset failed /
+# Recovery failed: -25", "No modems were found"). So remove every gsm profile except
+# CTNET instead of merely disabling its auto-connect.
 for f in "$ROOT"/etc/NetworkManager/system-connections/*.nmconnection; do
     [ -f "$f" ] || continue
     _id=$(sed -n 's/^id=//p' "$f" | head -1)
     _type=$(sed -n 's/^type=//p' "$f" | head -1)
-    [ "$_type" = "gsm" ] || continue
-    if [ "$_id" = "CTNET" ]; then _want=yes; else _want=no; fi
-    if grep -q '^autoconnect=' "$f"; then
-        sed -i "s/^autoconnect=.*/autoconnect=$_want/" "$f"
-    else
-        awk -v want="$_want" '/^\[connection\]$/{print; print "autoconnect=" want; next} {print}' "$f" > "$f.tmp"
-        mv "$f.tmp" "$f"
+    if [ "$_type" = "gsm" ] && [ "$_id" != "CTNET" ]; then
+        rm -f "$f"
+        echo "  removed extra gsm profile: $_id"
     fi
-    chmod 600 "$f"
-    echo "  $_id (gsm): autoconnect=$_want"
 done
+
+# CTNET: auto-connect with infinite retries. At boot the modem is still
+# 'enabling' for a few seconds, so the first auto-activations fail with QMI
+# InvalidOperation; with the default 4 retries NM gave up and (before) fell back
+# to CTLTE. autoconnect-retries=0 means retry forever.
 CTNET="$ROOT/etc/NetworkManager/system-connections/CTNET.nmconnection"
-grep -q '^autoconnect=yes' "$CTNET" 2>/dev/null && echo "  CTNET auto-connect enabled" || \
-    warn "CTNET autoconnect not enabled"
+if [ -f "$CTNET" ]; then
+    # the repo copy is sanitised (password=REDACTED); the real one comes from the
+    # build host's live connection
+    if grep -q '^password=REDACTED' "$CTNET" || ! grep -q '^password=' "$CTNET"; then
+        die "CTNET has no real password in $CTNET — set it on the build host (nmcli con mod CTNET gsm.password …) before building"
+    fi
+    if grep -q '^autoconnect=' "$CTNET"; then
+        sed -i 's/^autoconnect=.*/autoconnect=yes/' "$CTNET"
+    else
+        awk '/^\[connection\]$/{print; print "autoconnect=yes"; next} {print}' "$CTNET" > "$CTNET.tmp"
+        mv "$CTNET.tmp" "$CTNET"
+    fi
+    if grep -q '^autoconnect-retries=' "$CTNET"; then
+        sed -i 's/^autoconnect-retries=.*/autoconnect-retries=0/' "$CTNET"
+    else
+        awk '/^\[connection\]$/{print; print "autoconnect-retries=0"; next} {print}' "$CTNET" > "$CTNET.tmp"
+        mv "$CTNET.tmp" "$CTNET"
+    fi
+    chmod 600 "$CTNET"
+    echo "  CTNET: autoconnect=yes, autoconnect-retries=0, password present"
+else
+    warn "CTNET.nmconnection missing — mobile data will not come up"
+fi
 
 say "power policy"
 # Automatic suspend is OFF. Measured on trixie 2026-12-14: with

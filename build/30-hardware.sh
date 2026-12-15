@@ -74,6 +74,14 @@ install_deb() { # $1 = path on host, $2.. = extra apt args
 
 # 1. the version stub, so the support package's "hexagonrpcd (>= 0.5.0)" resolves
 install_deb "$DEBS/hexagonrpcd_0.5.0_arm64.deb" --allow-downgrades
+# 1b. libqmi 1.38: with trixie's 1.36 the patched ModemManager 1.24.2 fails the
+#     bearer setup right after boot with QMI "InvalidOperation" (data never comes
+#     up). The verified 12-14 tree had 1.38.0-1 installed locally; the debs are
+#     repackaged from it (docs/MOBILE-DATA-2026-12-14.md).
+for d in "$DEBS"/libqmi-glib5_1.38*.deb "$DEBS"/libqmi-proxy_1.38*.deb "$DEBS"/libqmi-utils_1.38*.deb; do
+    [ -f "$d" ] || die "missing local package: $d (libqmi 1.38 is required for mobile data)"
+    install_deb "$d" --allow-downgrades
+done
 # 2. the two telephony packages
 for d in "$DEBS"/81voltd_*.deb "$DEBS"/modemmanager_*mhi-net*.deb; do
     [ -f "$d" ] || continue

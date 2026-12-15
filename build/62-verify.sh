@@ -117,6 +117,31 @@ for d in etc usr var; do
     fi
 done
 
+echo
+echo "=== mobile data prerequisites (libqmi 1.38, only CTNET, password, autoconnect) ==="
+qv=$(chroot "$ROOT" dpkg-query -W -f='${Version}' libqmi-glib5 2>/dev/null || true)
+case "$qv" in
+    1.38*) echo "  ok       libqmi $qv" ;;
+    *)     printf '  BAD      libqmi %s (needs 1.38; 1.36 fails the bearer with InvalidOperation)\n' "$qv"
+           bad=$((bad+1)) ;;
+esac
+nm="$ROOT/etc/NetworkManager/system-connections"
+extra=$(for f in "$nm"/*.nmconnection; do
+    [ -f "$f" ] || continue
+    [ "$(sed -n 's/^type=//p' "$f" | head -1)" = "gsm" ] || continue
+    [ "$(sed -n 's/^id=//p' "$f" | head -1)" = "CTNET" ] && continue
+    basename "$f"
+done)
+if [ -z "$extra" ]; then echo "  ok       no gsm profile besides CTNET"; else
+    printf '  BAD      extra gsm profiles: %s\n' "$extra"; bad=$((bad+1)); fi
+cn="$nm/CTNET.nmconnection"
+if [ -f "$cn" ] && grep -q '^autoconnect=yes' "$cn" && grep -q '^autoconnect-retries=0' "$cn" \
+   && grep -q '^password=' "$cn" && ! grep -q '^password=REDACTED' "$cn"; then
+    echo "  ok       CTNET autoconnect=yes retries=0 password present"
+else
+    echo "  BAD      CTNET missing autoconnect/retries/password"; bad=$((bad+1))
+fi
+
 echo "  problems: $bad"
 [ "$bad" -eq 0 ] || die "closure is not satisfied — do not ship or boot this rootfs"
 say "closure clean"
