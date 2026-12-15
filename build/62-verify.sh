@@ -118,7 +118,18 @@ for d in etc usr var; do
 done
 
 echo
-echo "=== mobile data prerequisites (libqmi 1.38, only CTNET, password, autoconnect) ==="
+echo "=== mobile data prerequisites (ModemManager 1.24.2, libqmi 1.38, only CTNET) ==="
+mmv=$(chroot "$ROOT" dpkg-query -W -f='${Version}' modemmanager 2>/dev/null || true)
+case "$mmv" in
+    1.24.2*) echo "  ok       ModemManager $mmv" ;;
+    *)     printf '  BAD      ModemManager %s (needs the 1.24.2 mhi_net build; 1.24.0 never enables the modem: DeviceNotReady)\n' "$mmv"
+           bad=$((bad+1)) ;;
+esac
+if chroot "$ROOT" grep -qa mhi_net /usr/lib/aarch64-linux-gnu/ModemManager/libmm-plugin-qcom-soc.so 2>/dev/null; then
+    echo "  ok       qcom-soc plugin knows mhi_net"
+else
+    echo "  BAD      qcom-soc plugin has no mhi_net"; bad=$((bad+1))
+fi
 qv=$(chroot "$ROOT" dpkg-query -W -f='${Version}' libqmi-glib5 2>/dev/null || true)
 case "$qv" in
     1.38*) echo "  ok       libqmi $qv" ;;

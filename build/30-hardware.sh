@@ -67,9 +67,20 @@ install_deb() { # $1 = path on host, $2.. = extra apt args
     # "File on system created locally / File also in package" and dies on EOF in a
     # non-interactive chroot. The package version lands first; files/ is overlaid
     # afterwards and wins, which is the order the working device has.
-    chroot_run "$ROOT" apt-get install -y \
+    # Do NOT pipe through `tail` without checking the exit status: with
+    # `chroot_run … | tail -2` the pipeline returns tail's 0, so a deb that apt
+    # refuses to install (the forky modemmanager deb needs libc6 >= 2.42 and
+    # trixie has 2.41: "none of the choices are installable") went unnoticed and
+    # every clean build shipped Debian's ModemManager 1.24.0 without mhi_net —
+    # the modem then never enables (DeviceNotReady). Found on the r4 boot.
+    _log="$ROOT/tmp/install-deb.log"
+    if ! chroot_run "$ROOT" apt-get install -y \
         -o Dpkg::Options::=--force-confnew -o Dpkg::Options::=--force-confdef \
-        "$@" "/tmp/debs/$(basename "$_d")" 2>&1 | tail -2
+        "$@" "/tmp/debs/$(basename "$_d")" > "$_log" 2>&1; then
+        tail -8 "$_log"
+        die "failed to install $(basename "$_d") — refusing to continue with a missing package"
+    fi
+    tail -2 "$_log"
 }
 
 # 1. the version stub, so the support package's "hexagonrpcd (>= 0.5.0)" resolves

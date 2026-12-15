@@ -231,6 +231,34 @@ swallows every touch (the 12-13 failure mode, back). Confirmed live: setting
 Stage 60 keeps CTNET `autoconnect=no` (no retries line) and stage 62 asserts that;
 mobile data is brought up by hand once the modem is ready.
 
+## Seventh finding (2026-12-16 00:10): the local ModemManager deb never installed
+
+Every clean build shipped **Debian's ModemManager 1.24.0-1+deb13u1** instead of the
+patched **1.24.2-2 (mhi_net)**. Stage 30 printed
+
+```
+installing modemmanager_1.24.2-2_arm64_mhi-net.deb
+    but none of the choices are installable:
+    [no choices]
+```
+
+because that deb (built on forky) `Depends: libc6 (>= 2.42)` and trixie has glibc
+2.41. `install_deb` piped apt through `tail -2`, so the pipeline returned 0 and
+the stage reported rc=0. The modem then stays `enabling`/`DeviceNotReady`
+forever — the "modem will not come up" instability of the 12-14 notes was partly
+this.
+
+The old 12-14 tree had a **trixie-built 1.24.2-2** (`Depends: libc6 (>= 2.38)`).
+Repackaged it from that tree (`modemmanager_1.24.2-2_arm64_mhi-net.deb`, 1.05 MB,
+in `$DEBS`) and verified live on the current rootfs: after installing it and one
+reboot the modem was `connected / power on / 49 % / attached` within 2 minutes,
+and `nmcli conn up CTNET` brought up `qmapmux0.1 10.7.188.35/29` with the default
+route on the cellular interface (no notification storm — CTNET is `autoconnect=no`).
+
+Pipeline fixes: `install_deb` now captures the apt output and **dies** if apt
+fails; stage 62 asserts `modemmanager 1.24.2*` and `mhi_net` in the qcom-soc plugin
+in addition to `libqmi 1.38`, a single gsm profile and the CTNET settings.
+
 ## Snapshot (final: 2026-12-15 r2)
 
 | item | value |
