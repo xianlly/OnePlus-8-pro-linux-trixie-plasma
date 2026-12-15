@@ -28,28 +28,31 @@ mkdir -p "$ROOT/etc/NetworkManager/system-connections"
 cp -a /etc/NetworkManager/system-connections/. "$ROOT/etc/NetworkManager/system-connections/" 2>/dev/null || true
 chmod 600 "$ROOT"/etc/NetworkManager/system-connections/* 2>/dev/null || true
 
-# CTNET is the mobile-data APN. In this rootfs the modem stays in ModemManager
-# state "enabling / power state off", so every activation attempt dies in the
-# need-auth -> prepare loop within about 2 s (measured 28 attempts per minute),
-# NetworkManager raises a notification for each one, and the mobile shell's
-# notification popups keep re-creating the LockscreenOverlay until every tap on
-# the screen is swallowed (the phone looks booted, the power menu works, nothing
-# can be pressed). Turning auto-connection off stops the loop; mobile data can
-# be brought up by hand once the modem problem is understood. This is the single
-# change that made the shell usable, verified on the device 2026-12-13.
-CTNET="$ROOT/etc/NetworkManager/system-connections/CTNET.nmconnection"
-if [ -f "$CTNET" ]; then
-    if grep -q '^autoconnect=' "$CTNET"; then
-        sed -i 's/^autoconnect=.*/autoconnect=false/' "$CTNET"
+# CTNET is the mobile-data APN. With the patched ModemManager (docs/MOBILE-DATA)
+# it works, so it should auto-connect. The build host's other gsm profile
+# ("China Telecom - CTLTE", apn=ctlte, password-flags=1) needs an interactive
+# password; on the 2026-12-15 r2 boot its auto-activation failed and took the
+# modem into MHI recovery ("reset failed / Recovery failed: -25", "No modems were
+# found"), and the user got a password prompt for CTLTE at boot. Disable
+# auto-connect for every gsm connection except CTNET.
+for f in "$ROOT"/etc/NetworkManager/system-connections/*.nmconnection; do
+    [ -f "$f" ] || continue
+    _id=$(sed -n 's/^id=//p' "$f" | head -1)
+    _type=$(sed -n 's/^type=//p' "$f" | head -1)
+    [ "$_type" = "gsm" ] || continue
+    if [ "$_id" = "CTNET" ]; then _want=yes; else _want=no; fi
+    if grep -q '^autoconnect=' "$f"; then
+        sed -i "s/^autoconnect=.*/autoconnect=$_want/" "$f"
     else
-        awk '/^\[connection\]$/{print; print "autoconnect=false"; next} {print}' "$CTNET" > "$CTNET.tmp"
-        mv "$CTNET.tmp" "$CTNET"
+        awk -v want="$_want" '/^\[connection\]$/{print; print "autoconnect=" want; next} {print}' "$f" > "$f.tmp"
+        mv "$f.tmp" "$f"
     fi
-    chmod 600 "$CTNET"
-    echo "  CTNET: autoconnect=false"
-fi
-grep -q '^autoconnect=false' "$CTNET" 2>/dev/null && echo "  CTNET auto-connect disabled (stops the notification storm)" || \
-    warn "CTNET autoconnect not disabled — the notification storm may return"
+    chmod 600 "$f"
+    echo "  $_id (gsm): autoconnect=$_want"
+done
+CTNET="$ROOT/etc/NetworkManager/system-connections/CTNET.nmconnection"
+grep -q '^autoconnect=yes' "$CTNET" 2>/dev/null && echo "  CTNET auto-connect enabled" || \
+    warn "CTNET autoconnect not enabled"
 
 say "power policy"
 # Automatic suspend is OFF. Measured on trixie 2026-12-14: with
