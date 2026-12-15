@@ -163,12 +163,15 @@ say "overlay files/ LAST so the validated configuration wins"
 # transition / (owned by mobian) → /var"), so /var/lib/hexagonrpcd/sensors-registry
 # never appears and iio-sensor-proxy loops with "No sensors" (found 2026-12-15).
 tar -C "$REPO/files" -cpf - --exclude=./etc/apt --exclude=./etc/locale.conf . \
-    2>/dev/null | tar -C "$ROOT" -xpf --no-same-owner - 2>/dev/null
+    2>/dev/null | tar -C "$ROOT" -xp --no-same-owner -f - 2>/dev/null
 # and make sure the top-level dirs are root-owned 0755 whatever the overlay did
 chown root:root "$ROOT" 2>/dev/null || true
 chmod 755 "$ROOT" 2>/dev/null || true
 for d in etc usr var home; do
-    [ -d "$ROOT/$d" ] && { chown root:root "$ROOT/$d"; chmod 755 "$ROOT/$d"; }
+    if [ -d "$ROOT/$d" ]; then
+        chown root:root "$ROOT/$d"
+        chmod 755 "$ROOT/$d"
+    fi
 done
 
 say "normalize modes"
