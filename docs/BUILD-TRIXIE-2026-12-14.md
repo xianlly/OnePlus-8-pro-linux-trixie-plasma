@@ -118,20 +118,26 @@ drop-in `restart.conf`); stage 35 now asserts all four exist. On the live new
 rootfs they were copied and the overlay started; lock-screen fingerprint then
 worked (ring + unlock, user-confirmed).
 
-**Consequence for the snapshot**: `plasma-trixie-20261214.tar.zst` (d2a699e9…)
-was built before these two fixes, so it lacks `fprintd.service` enabled and the
-overlay. A clean rebuild after the two commits produces the fixed image — the
-snapshot has to be regenerated then.
+**Regenerated 2026-12-15**: `plasma-trixie-20261214.tar.zst` (d2a699e9…) was built
+before these two fixes. It was rebuilt from the fixed repo (commit `10614d1` +
+`d4a2b26`): 10 stages all rc=0, `62-verify.sh` problems 0, 1558 packages, 141,726
+entries; `fprintd.service` enabled and the four overlay files are in the new rootfs.
+New snapshot: `plasma-trixie-20261215.tar.zst` (847c95f0…, see below). The 12-14
+snapshot is marked superseded in its README.
 
-## Snapshot
+## Snapshot (final: 2026-12-15)
 
 | item | value |
 |---|---|
-| file | `plasma-trixie-20261214.tar.zst` |
-| location | `D:\oneplus8pro-snapshots\Plasma-Trixie-2026-12-14\` and `/srv/build/` on the device |
-| size | 1,886,863,017 B (1.76 GiB) |
-| sha256 | `d2a699e9d67a4973d9c7a429375587a4841909f4162dbf6064cf28782540ab18` |
+| file | `plasma-trixie-20261215.tar.zst` |
+| location | `D:\oneplus8pro-snapshots\Plasma-Trixie-2026-12-15\` and `/srv/build/` on the device |
+| size | 1,886,957,290 B (1.76 GiB) |
+| sha256 | `847c95f05a559c15b7264cfe3d38578af422bb301b937d1e5937164fea7a4490` |
 | integrity | `zstd -t` OK; sha256 identical on the device and on D:, `sha256sum -c` OK |
+| unc. | 5,741,690,880 B, 141,726 entries |
+
+Superseded: `plasma-trixie-20261214.tar.zst` (d2a699e9…, lacks fprintd enable +
+overlay).
 
 Excluded (contents only, directories kept): `/proc`, `/sys`, `/run`, `/tmp`,
 `/var/log/journal`, `/var/cache/apt/archives`. All rebuild on boot.
