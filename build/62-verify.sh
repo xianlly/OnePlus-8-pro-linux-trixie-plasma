@@ -159,6 +159,17 @@ bools=$(grep -nE '^autoconnect[^=]*=(yes|no|on|off|1|0)$' "$nm"/*.nmconnection 2
 if [ -z "$bools" ]; then echo "  ok       NM keyfile booleans use true/false"; else
     printf '  BAD      invalid NM keyfile booleans: %s\n' "$bools"; bad=$((bad+1)); fi
 
+echo
+echo "=== bluetooth: qcom-phone-utils / bootmac ==="
+if chroot "$ROOT" dpkg -s qcom-phone-utils >/dev/null 2>&1 \
+   && [ -x "$ROOT/usr/bin/bootmac" ] \
+   && [ -e "$ROOT/etc/systemd/system/bluetooth.target.wants/bootmac-bluetooth.service" ]; then
+    echo "  ok       qcom-phone-utils + bootmac + bootmac-bluetooth.service enabled"
+else
+    echo "  BAD      qcom-phone-utils/bootmac missing → hci0 stays DOWN RAW 00:00:00:00:5A:AD, no Bluetooth"
+    bad=$((bad+1))
+fi
+
 echo "  problems: $bad"
 [ "$bad" -eq 0 ] || die "closure is not satisfied — do not ship or boot this rootfs"
 say "closure clean"

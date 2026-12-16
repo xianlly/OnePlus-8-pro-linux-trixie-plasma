@@ -89,10 +89,26 @@ install_deb "$DEBS/hexagonrpcd_0.5.0_arm64.deb" --allow-downgrades
 #     bearer setup right after boot with QMI "InvalidOperation" (data never comes
 #     up). The verified 12-14 tree had 1.38.0-1 installed locally; the debs are
 #     repackaged from it (docs/MOBILE-DATA-2026-12-14.md).
+#     Install the three debs in ONE apt transaction: upgrading libqmi-glib5 alone
+#     makes apt remove the reverse dependencies that still want the 1.36 set —
+#     libqmi-proxy, libqmi-utils, modemmanager and qcom-phone-utils. The last one
+#     ships bootmac + the udev rules that give hci0 its MAC; without it the
+#     controller stays DOWN RAW with 00:00:00:00:5A:AD and bluetoothctl reports
+#     "No default controller available" (seen in the r6 apt history 2026-12-16).
+_libqmi=""
 for d in "$DEBS"/libqmi-glib5_1.38*.deb "$DEBS"/libqmi-proxy_1.38*.deb "$DEBS"/libqmi-utils_1.38*.deb; do
     [ -f "$d" ] || die "missing local package: $d (libqmi 1.38 is required for mobile data)"
-    install_deb "$d" --allow-downgrades
+    cp -f "$d" "$ROOT/tmp/debs/"
+    _libqmi="$_libqmi /tmp/debs/$(basename "$d")"
 done
+_libqmi_log="$ROOT/tmp/libqmi.log"
+if ! chroot_run "$ROOT" apt-get install -y \
+    -o Dpkg::Options::=--force-confnew -o Dpkg::Options::=--force-confdef \
+    --allow-downgrades $_libqmi > "$_libqmi_log" 2>&1; then
+    tail -8 "$_libqmi_log"
+    die "libqmi 1.38 install failed"
+fi
+tail -2 "$_libqmi_log"
 # 2. the two telephony packages
 for d in "$DEBS"/81voltd_*.deb "$DEBS"/modemmanager_*mhi-net*.deb; do
     [ -f "$d" ] || continue
@@ -110,6 +126,17 @@ install_deb "$DEBS/oneplus-instantnoodlep-support_2026.11.22-7_arm64.deb" \
 #    was one of the reasons the clean build was not the verified tree — keep the
 #    exact verified state instead of pulling backports audio libs.
 echo "  alsa-ucm-conf: keeping Debian's 1.2.14 (mobian 1.2.16.1 needs libasound 1.2.15)"
+# qcom-phone-utils must be installed: it ships bootmac + udev rules (Bluetooth MAC)
+# and the modem helpers. It was silently removed by the libqmi upgrade in the r6
+# build (see 1b above), which broke Bluetooth on the device.
+if ! chroot_run "$ROOT" dpkg -s qcom-phone-utils >/dev/null 2>&1; then
+    _qlog="$ROOT/tmp/qcom-phone-utils.log"
+    if ! chroot_run "$ROOT" apt-get install -y qcom-phone-utils > "$_qlog" 2>&1; then
+        tail -8 "$_qlog"
+        die "qcom-phone-utils is missing and could not be installed (Bluetooth bootmac would be absent)"
+    fi
+    tail -2 "$_qlog"
+fi
 rm -rf "$ROOT/tmp/debs"
 
 say "locally built binaries no package owns (see build/assets.manifest)"

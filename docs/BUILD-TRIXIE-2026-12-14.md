@@ -313,6 +313,36 @@ value and is superseded; rebuild as r6.
 | sensors / fprintd | iio-sensor-proxy active, overlay running, fprintd active (shortly `activating` right after boot), 0 tmpfiles warnings |
 | failed units | 2 (same as the other trixie boots) |
 
+## Ninth finding (2026-12-16 19:50): the libqmi upgrade silently removed qcom-phone-utils → no Bluetooth
+
+r6 booted with everything the user checked except Bluetooth: `bluetoothctl list`
+→ `No default controller available`; `hciconfig hci0` → `DOWN RAW`,
+`BD Address 00:00:00:00:5A:AD`, `hciconfig hci0 up` → `Operation not supported`.
+
+`dpkg` showed `qcom-phone-utils 0.4.2` in **`deinstall ok config-files`** with the
+files gone. The apt history explains it (stage 30, 10:47:04):
+
+```
+Commandline: apt-get install -y ... /tmp/debs/libqmi-glib5_1.38.0-1_arm64.deb
+Remove: libqmi-proxy:1.36, modemmanager:1.24.0, qcom-phone-utils:0.4.2, libqmi-utils:1.36
+```
+
+Installing `libqmi-glib5` 1.38 **on its own** made apt remove the reverse
+dependencies that still wanted the 1.36 set — including `qcom-phone-utils`, which
+ships `/usr/bin/bootmac`, `90-bootmac-bluetooth.rules` and
+`bootmac-bluetooth.service`. Without it hci0 never gets a MAC and BlueZ rejects it.
+The other removed packages were later reinstalled (libqmi 1.38 proxy/utils,
+ModemManager 1.24.2), qcom-phone-utils was not.
+
+Verified live: `apt-get install -y qcom-phone-utils` + `bootmac --bluetooth` →
+hci0 `02:00:AA:BB:CC:DD` `UP RUNNING`, `btmgmt info` 1 controller, `bluetoothctl`
+lists it and a scan finds devices.
+
+Fix: stage 30 installs the three libqmi debs in **one apt transaction** (no
+reverse-dependency removal) and re-installs qcom-phone-utils if it is still missing;
+stage 62 asserts qcom-phone-utils + `/usr/bin/bootmac` +
+`bluetooth.target.wants/bootmac-bluetooth.service`.
+
 ## Snapshot (final: 2026-12-16 r6)
 
 | item | value |
