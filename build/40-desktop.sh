@@ -47,6 +47,7 @@ chroot_run "$ROOT" chown 1000:1000 /home/mobian/.config/kscreenlockerrc /home/mo
 say "Plasma (no SDDM)"
 chroot_run "$ROOT" apt-get install -y plasma-mobile plasma-workspace kwin-wayland \
     plasma-nm plasma-pa plasma-settings xdg-desktop-portal-kde polkitd \
+    plasma-mobile-phone \
     fonts-noto-cjk greetd tuigreet 2>&1 | tail -5
 chroot_run "$ROOT" dpkg-query -W -f='  sddm: ${Status}\n' sddm 2>/dev/null || echo "  sddm: not installed (good)"
 

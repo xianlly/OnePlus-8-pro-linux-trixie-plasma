@@ -171,6 +171,22 @@ else
 fi
 
 echo
+echo "=== communication apps: phone / SMS / phonebook ==="
+comm_ok=1
+for p in plasma-mobile-phone plasma-dialer spacebar plasma-phonebook calindori mmsd-tng callaudiod; do
+    chroot "$ROOT" dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'install ok installed' || {
+        echo "  BAD      $p missing"; comm_ok=0; }
+done
+[ -x "$ROOT/usr/lib/aarch64-linux-gnu/libexec/kde-telephony-daemon" ] && \
+    [ -x "$ROOT/usr/lib/aarch64-linux-gnu/libexec/modem-daemon" ] || {
+    echo "  BAD      telephony/modem daemon binaries missing"; comm_ok=0; }
+if [ "$comm_ok" = 1 ]; then
+    echo "  ok       plasma-mobile-phone: dialer + spacebar + phonebook + calindori + mmsd-tng + callaudiod"
+else
+    bad=$((bad+1))
+fi
+
+echo
 echo "=== input method: maliit only (no fcitx5) ==="
 if chroot "$ROOT" dpkg-query -W -f='${Status}' maliit-keyboard 2>/dev/null | grep -q 'install ok installed' \
    && ls "$ROOT"/usr/lib/aarch64-linux-gnu/maliit/keyboard2/languages/ 2>/dev/null | grep -q '^zh' \
