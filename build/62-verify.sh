@@ -170,6 +170,16 @@ else
     bad=$((bad+1))
 fi
 
+echo
+echo "=== input method: maliit only (no fcitx5) ==="
+if chroot "$ROOT" dpkg-query -W -f='${Status}' maliit-keyboard 2>/dev/null | grep -q 'install ok installed' \
+   && ls "$ROOT"/usr/lib/aarch64-linux-gnu/maliit/keyboard2/languages/ 2>/dev/null | grep -q '^zh' \
+   && ! chroot "$ROOT" dpkg-query -W -f='${Status}' fcitx5 2>/dev/null | grep -q 'installed'; then
+    echo "  ok       maliit-keyboard (zh layouts) installed, no fcitx5"
+else
+    echo "  BAD      input method: need maliit-keyboard with zh layouts and no fcitx5"; bad=$((bad+1))
+fi
+
 echo "  problems: $bad"
 [ "$bad" -eq 0 ] || die "closure is not satisfied — do not ship or boot this rootfs"
 say "closure clean"
