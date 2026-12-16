@@ -27,8 +27,8 @@
 > 蓝牙恢复（hci0 `02:00:AA:BB:CC:DD` `UP RUNNING`、btmgmt 1 controller、bluetoothctl
 > 列出、扫描能发现设备）；0 条 NM keyfile 无效值警告、0 次 CTNET 自动激活、传感器/
 > fprintd/overlay 正常。**移动数据为手动连接**：`nmcli conn up CTNET` → `qmapmux0.1`
-> （r6 上验证过 10.9.136.130 + 蜂窝 TCP；r7 这次 boot modem 为 disabled，已知不稳定，
-> 未测数据）。快照 `plasma-trixie-20261216-r7.tar.zst`（sha256 `73726b5b…`）。详见
+> （r7 重启后已验证：modem `connected`，`qmapmux0.1 10.19.218.117` + 蜂窝 TCP 成功）。
+> 快照 `plasma-trixie-20261216-r7.tar.zst`（sha256 `73726b5b…`）。详见
 > `docs/BUILD-TRIXIE-2026-12-14.md`。r1–r6 均已被取代（见各自 README）。
 > （r6 没有蓝牙：libqmi 1.38 单独升级让 apt 卸掉 `qcom-phone-utils`/bootmac；已修。）
 > （r5 的 `autoconnect=no` 是非法 keyfile 值 → NM 回落 autoconnect yes；已在 r6 修复。）

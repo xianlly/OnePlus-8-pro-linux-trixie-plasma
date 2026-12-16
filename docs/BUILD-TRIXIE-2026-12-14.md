@@ -356,6 +356,13 @@ with `fastboot boot`:
 | sensors / fprintd | iio-sensor-proxy active, fprintd active, overlay running, 0 tmpfiles warnings |
 | root | `/ root:root 755`, ModemManager 1.24.2-2, libqmi 1.38.0-1 |
 
+After one `reboot bootloader` + `fastboot boot` (2026-12-16 20:40): modem
+`connected / power on / attached` (0 DeviceNotReady); manual `nmcli conn up CTNET`
+→ `qrtr3:connected:CTNET`, `qmapmux0.1 10.19.218.117`, cellular-bound TCP to
+`cn.bing.com:443` OK; 0 invalid-key warnings, 1 auto-activation (Wi-Fi);
+Bluetooth controller registered (02:00:AA:BB:CC:DD, btmgmt 1 item; the controller
+is powered off until `bluetoothctl power on`).
+
 ## Snapshot (final: 2026-12-16 r7)
 
 | item | value |
