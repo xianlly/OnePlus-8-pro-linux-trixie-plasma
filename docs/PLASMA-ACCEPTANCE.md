@@ -23,13 +23,14 @@
 
 ## 二、15 项验收状态（trixie 构建，2026-12-13 实测）
 
-> 2026-12-16 12:50：**最终干净构建 r5** 已通过真机启动验证（`fastboot boot`）：
-> 桌面、触控、中文键盘、锁屏指纹**用户确认全部正常**；传感器、fprintd/overlay 正常；
-> **移动数据在干净构建上验证通过**：modem `connected / power on / attached`
-> （ModemManager **1.24.2-2 mhi-net** + libqmi **1.38.0-1**），CTNET 连上
-> `qmapmux0.1 10.5.124.149/30`，绑该接口 TCP 到 `cn.bing.com:443` 成功。
-> 快照 `plasma-trixie-20261215-r5.tar.zst`（sha256 `a9f71c81…`）。详见
-> `docs/BUILD-TRIXIE-2026-12-14.md`。r1–r4 均已被取代（见各自 README）。
+> 2026-12-16 19:20：**最终干净构建 r6** 已通过真机启动验证（`fastboot boot`）：
+> 0 条 NM keyfile 无效值警告、0 次 CTNET 自动激活（qrtr3 默认 disconnected）、
+> modem `connected`；传感器、fprintd/overlay、桌面正常。**移动数据为手动连接**：
+> `nmcli conn up CTNET` → `qmapmux0.1 10.9.136.130`，绑该接口 TCP 到
+> `cn.bing.com:443` 成功。（r5 的 `autoconnect=no` 是非法 keyfile 值 → NM 回落
+> autoconnect yes；已在真机验证 `autoconnect=false` 修复后重建。）
+> 快照 `plasma-trixie-20261216-r6.tar.zst`（sha256 `60cde568…`）。详见
+> `docs/BUILD-TRIXIE-2026-12-14.md`。r1–r5 均已被取代（见各自 README）。
 
 | # | 验收项 | 状态 | 证据 / 说明 |
 |---|---|---|---|
@@ -41,7 +42,7 @@
 | 6 | 音频 | 【部分验证】 | 通话外音频：sink「内置音频 Speaker playback」+ source「Stereo Microphones」在；`pw-play` 成功（forky 桌面会话有人耳确认，trixie 未单独确认） |
 | 7 | 传感器/自动旋转 | 【已验证】 | 发现 4 个传感器：proximity(stk2232)、ambient_light(tcs3701)、accel(lsm6dsm)、rotv；`AccelerometerOrientation="normal"`；**用户确认屏幕会跟着旋转**。前提：载入 iio-sensor-proxy 3.9 + libssc（见 §三） |
 | 8 | 指纹（含解锁） | 【已验证】（2026-12-14） | 录入 `enroll-completed`、`fprintd-verify` `verify-match`、**锁屏指纹解锁成功**（用户确认）。修复链：D-Bus 策略 + polkit 动作 + 状态目录 → `goodix-fp-overlay` 编译安装 → kscreenlocker 降层 Top → 锁屏 QML 任意成功即解锁 → 去掉 `kde-fingerprint` 里阻塞的 `auth pam_kwallet5`。见 `docs/FINGERPRINT.md` |
-| 9 | 移动数据 | 【已验证】（2026-12-14；2026-12-16 在干净构建 r5 复验） | 2026-12-14：Nura/Mobian port 的 ModemManager 1.25.95 补丁版 + libqmi 1.38 之后：`CTNET:qrtr3:activated`、`qmapmux0.1` 拿到 IPv4 `10.22.192.53/30` 与 IPv6，`cn.bing.com:443` TCP 成功。**2026-12-16 r5 干净构建**：Debian 源基线的 **ModemManager 1.24.2-2 (mhi_net) + libqmi 1.38.0-1**，`modem connected`、`qmapmux0.1 10.5.124.149/30`，`SO_BINDTODEVICE=qmapmux0.1` 的 TCP 到 `cn.bing.com:443` 成功（CTNET 为 `autoconnect=no`，NM 仍自动激活一次并成功） |
+| 9 | 移动数据 | 【已验证】（2026-12-14；2026-12-16 在干净构建 r6 复验） | 2026-12-14：Nura/Mobian port 的 ModemManager 1.25.95 补丁版 + libqmi 1.38 之后：`CTNET:qrtr3:activated`、`qmapmux0.1` 拿到 IPv4 `10.22.192.53/30` 与 IPv6，`cn.bing.com:443` TCP 成功。**2026-12-16 r6 干净构建**：Debian 源基线的 **ModemManager 1.24.2-2 (mhi_net) + libqmi 1.38.0-1**，`modem connected`；CTNET 为 `autoconnect=false`（手动连接）——`nmcli conn up CTNET` → `qmapmux0.1 10.9.136.130`，`SO_BINDTODEVICE=qmapmux0.1` 的 TCP 到 `cn.bing.com:443` 成功；开机 0 次 CTNET 自动激活、0 条无效 key 警告 |
 | 10 | 短信 | 【已验证】（2026-12-14） | `mmcli -m 0 --messaging-create-sms` → `successfully sent the SMS`，并收到回环 SMS |
 | 11 | VoLTE 通话 | 【已验证（信令+音频路径）】 | **信令**：`--voice-create-call` + `--start` → `dialing → ringing-out → active`，`--hangup` 成功。**音频路径**：CS-Voice PCM (hw:0,14) 在通话中 `RUNNING`，owner = `sdx55-callaudio`；`q6voiced` 用错误设备号且会抢 PCM，已禁用。**人耳听感尚未确认** |
 | 12 | 休眠/唤醒 | 【部分验证】（2026-12-16，r5） | **s2idle 可进出**：`success: 1`，04:55:33 → 04:56:26（约 53 s）；唤醒后 shell/kwin、传感器、fprintd 都在，Wi-Fi 重连。**两个问题**：① 充电时内核拒绝 `battery is charging, not suspending`（需用电池）；② **唤醒后 modem 丢失**——`mhi-pci-generic 0002:01:00.0: failed to resume device: -5` → recovery → `No modems were found`，`modprobe -i mhi_net` + 重启 MM 也无法恢复，只能重启整机；按电源键唤醒有延迟；首次 suspend 时 ModemManager 崩过一次（`mm_iface_modem_count_bearers` 断言，systemd 拉起）。见 `docs/PLAN-2026-12-14.md` §4 |
@@ -53,8 +54,9 @@
 传感器/自动旋转、移动数据、短信、中文输入、指纹含解锁、锁屏）、**3 项部分**（音频听感；
 VoLTE 音频听感；**休眠/唤醒**——s2idle 可进出，但唤醒后 modem 丢失需重启，且充电时无法休眠）。
 距离"对齐 Phosh"还差：两处音频听感、休眠后 modem 恢复。
-**2026-12-16**：最终干净构建 **r5** 上复验通过——桌面/触控/中文键盘/锁屏指纹（用户确认）、
-传感器、fprintd+overlay、**移动数据**（CTNET + 蜂窝 TCP）；**休眠/唤醒**实测见第 12 项。
+**2026-12-16**：最终干净构建 **r6** 上复验通过——桌面/触控/中文键盘/锁屏指纹（用户确认）、
+传感器、fprintd+overlay、**移动数据**（手动连 CTNET + 蜂窝 TCP）；**休眠/唤醒**实测见第 12 项
+（r5 已因非法 `autoconnect=no` 作废）。
 仍未做：两处音频听感、休眠后 modem 恢复、P4 正式切换。
 
 ## 三、镜像里有什么、现场里有什么（重要）

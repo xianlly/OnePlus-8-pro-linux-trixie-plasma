@@ -299,24 +299,38 @@ auto-activation loop stops (0 in 10 s) and the popups stop.
 **Consequence**: `plasma-trixie-20261215-r5.tar.zst` (a9f71c81…) carries the invalid
 value and is superseded; rebuild as r6.
 
-## Snapshot (final: 2026-12-16 r5)
+## r6 build booted on the hardware (2026-12-16 19:20)
+
+`/new-root` was swapped to the r6 build (1558 packages, root:root 755, ModemManager
+1.24.2-2, libqmi 1.38.0-1, CTNET `autoconnect=false`) and booted with `fastboot boot`:
+
+| check | result |
+|---|---|
+| keyfile | `autoconnect=false`; **0** invalid-key warnings |
+| NM | 1 auto-activation (Wi-Fi only); **0 CTNET lines**; qrtr3 disconnected (manual by design) |
+| modem | `connected`, power on, 0 DeviceNotReady |
+| manual CTNET | `nmcli conn up CTNET` → `qrtr3:connected:CTNET`, `qmapmux0.1 10.9.136.130`; cellular-bound TCP to `cn.bing.com:443` OK |
+| sensors / fprintd | iio-sensor-proxy active, overlay running, fprintd active (shortly `activating` right after boot), 0 tmpfiles warnings |
+| failed units | 2 (same as the other trixie boots) |
+
+## Snapshot (final: 2026-12-16 r6)
 
 | item | value |
 |---|---|
-| file | `plasma-trixie-20261215-r5.tar.zst` |
-| location | `D:\oneplus8pro-snapshots\Plasma-Trixie-2026-12-15-r5\` and `/new-root-prev5/srv/build/` on the device |
-| size | 1,887,073,274 B (1.76 GiB) |
-| sha256 | `a9f71c819afafb485d6587afc7af1a6d4a1d5e0e679917a0e5c87ab2922d8763` |
+| file | `plasma-trixie-20261216-r6.tar.zst` |
+| location | `D:\oneplus8pro-snapshots\Plasma-Trixie-2026-12-16-r6\` and `/new-root-prev6/srv/build/` on the device |
+| size | 1,887,069,329 B (1.76 GiB) |
+| sha256 | `60cde568aa7e482a1230bb7c06606506d49a3d72b8c880b58c5459e3287b4b74` |
 | integrity | `zstd -t` OK; sha256 identical on the device and on D:, `sha256sum -c` OK |
 | unc. | 5,743,114,240 B, 142,289 entries |
 
 Superseded: r1 (847c95f0), r2 (496d7b08), r3 (ef90db95), r4 (2461f425),
-`plasma-trixie-20261214.tar.zst` (d2a699e9).
+r5 (a9f71c81), `plasma-trixie-20261214.tar.zst` (d2a699e9).
 
 Excluded (contents only, directories kept): `/proc`, `/sys`, `/run`, `/tmp`,
 `/var/log/journal`, `/var/cache/apt/archives`. All rebuild on boot.
 
-Restore: `zstd -dc plasma-trixie-20261215-r5.tar.zst | tar -C /mnt -xpf -` from a
+Restore: `zstd -dc plasma-trixie-20261216-r6.tar.zst | tar -C /mnt -xpf -` from a
 rescue environment, never over a root you are currently running from.
 
 **Credentials**: the snapshot contains the real Wi-Fi and APN credentials. Do not
