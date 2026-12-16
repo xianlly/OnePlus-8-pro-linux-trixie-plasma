@@ -40,26 +40,27 @@
 | 3 | 触摸 | 【已验证】 | 用户确认"开机就能点"；6.3.6 无锁屏 overlay |
 | 4 | Wi-Fi | 【已验证】 | `wlp1s0` 连 <YOUR_TABLET_HOTSPOT> 热点，SSH 可达 |
 | 5 | 蓝牙 | 【已验证】（用户，2026-12-14；2026-12-16 在 r7 复验） | 用户实测"蓝牙正常"（trixie 上）。**r6 回归**：libqmi 1.38 单独升级让 apt 卸掉 `qcom-phone-utils`（bootmac/udev）→ hci0 `DOWN RAW 00:00:00:00:5A:AD`、bluetoothctl 无控制器。修：libqmi 三包一次事务安装 + 确保 qcom-phone-utils 在（stage 30/62 断言）。**r7 真机**：hci0 `02:00:AA:BB:CC:DD` `UP RUNNING`、btmgmt 1 controller、bluetoothctl 列出、扫描能发现设备 |
-| 6 | 音频 | 【部分验证】 | 通话外音频：sink「内置音频 Speaker playback」+ source「Stereo Microphones」在；`pw-play` 成功（forky 桌面会话有人耳确认，trixie 未单独确认） |
+| 6 | 音频 | 【已验证】（2026-12-16，r7 人耳） | 媒体音频：sink「内置音频 Speaker playback」+ source「Stereo Microphones」在；r7 上以 mobian 用户 `pw-play` 440 Hz 测试音 3 s → **用户确认听到、音量正常**。通话音频见第 11 项（用户确认正常） |
 | 7 | 传感器/自动旋转 | 【已验证】 | 发现 4 个传感器：proximity(stk2232)、ambient_light(tcs3701)、accel(lsm6dsm)、rotv；`AccelerometerOrientation="normal"`；**用户确认屏幕会跟着旋转**。前提：载入 iio-sensor-proxy 3.9 + libssc（见 §三） |
 | 8 | 指纹（含解锁） | 【已验证】（2026-12-14） | 录入 `enroll-completed`、`fprintd-verify` `verify-match`、**锁屏指纹解锁成功**（用户确认）。修复链：D-Bus 策略 + polkit 动作 + 状态目录 → `goodix-fp-overlay` 编译安装 → kscreenlocker 降层 Top → 锁屏 QML 任意成功即解锁 → 去掉 `kde-fingerprint` 里阻塞的 `auth pam_kwallet5`。见 `docs/FINGERPRINT.md` |
 | 9 | 移动数据 | 【已验证】（2026-12-14；2026-12-16 在干净构建 r6 复验） | 2026-12-14：Nura/Mobian port 的 ModemManager 1.25.95 补丁版 + libqmi 1.38 之后：`CTNET:qrtr3:activated`、`qmapmux0.1` 拿到 IPv4 `10.22.192.53/30` 与 IPv6，`cn.bing.com:443` TCP 成功。**2026-12-16 r6 干净构建**：Debian 源基线的 **ModemManager 1.24.2-2 (mhi_net) + libqmi 1.38.0-1**，`modem connected`；CTNET 为 `autoconnect=false`（手动连接）——`nmcli conn up CTNET` → `qmapmux0.1 10.9.136.130`，`SO_BINDTODEVICE=qmapmux0.1` 的 TCP 到 `cn.bing.com:443` 成功；开机 0 次 CTNET 自动激活、0 条无效 key 警告 |
 | 10 | 短信 | 【已验证】（2026-12-14） | `mmcli -m 0 --messaging-create-sms` → `successfully sent the SMS`，并收到回环 SMS |
-| 11 | VoLTE 通话 | 【已验证（信令+音频路径）】 | **信令**：`--voice-create-call` + `--start` → `dialing → ringing-out → active`，`--hangup` 成功。**音频路径**：CS-Voice PCM (hw:0,14) 在通话中 `RUNNING`，owner = `sdx55-callaudio`；`q6voiced` 用错误设备号且会抢 PCM，已禁用。**人耳听感尚未确认** |
+| 11 | VoLTE 通话 | 【已验证（信令+音频路径+听感）】 | **信令**：`--voice-create-call` + `--start` → `dialing → ringing-out → active`，`--hangup` 成功。**音频路径**：CS-Voice PCM (hw:0,14) 在通话中 `RUNNING`，owner = `sdx55-callaudio`；`q6voiced` 用错误设备号且会抢 PCM，已禁用。**2026-12-16 r7**：拨 10000 → `state: active`，`pcm14p/14c RUNNING`（`sdx55-callaudio: voice path on`），**用户确认通话音频正常**（能听到对方、麦克风可用） |
 | 12 | 休眠/唤醒 | 【已验证】（2026-12-16，r7，2 次循环） | **s2idle 可进出**：`suspend_stats.success` 连续 2 次（fail 0）；唤醒后 modem `connected`，手动 `nmcli conn up CTNET` → `qmapmux0.1` + 蜂窝 TCP 成功，蓝牙控制器在，shell/传感器/fprintd 正常。**限制**：① 充电时内核拒绝 `battery is charging, not suspending`（需用电池）；② r5 上曾见一次 `mhi-pci-generic ... failed to resume device: -5` → modem 丢失，r7 连续两次未复现；③ 按电源键唤醒有 ~5 s 延迟。见 `docs/PLAN-2026-12-14.md` §4 |
 | 13 | 音量键 | 【已验证】（用户，2026-12-14） | 用户实测"音量键正常"（trixie） |
 | 14 | 锁屏 | 【已验证】（2026-12-14） | 锁屏界面正常，PIN 解锁正常，**指纹解锁正常**（用户确认） |
 | 15 | 中文输入 | 【已验证】（用户，2026-12-14） | 删掉 Plasma 会话里的 fcitx5 环境与自启后，KWin 拉起 maliit-keyboard（`startplasma-wayland --inputmethod maliit-keyboard`）。用户实测：**点输入框键盘能弹出，切 `zh-hans` 能打中文** |
 
-小结（2026-12-16 21:00 更新）：**15 项中 13 项已验证**（启动、GPU、触摸、Wi-Fi、蓝牙、音量键、
-传感器/自动旋转、移动数据、短信、中文输入、指纹含解锁、锁屏、**休眠/唤醒**）、
-**2 项部分**（音频听感；VoLTE 音频听感）。
-距离"对齐 Phosh"还差：两处音频听感（需人耳）。休眠/唤醒的保留项（充电时不能休眠、
-r5 曾见一次 resume -5）见第 12 项。
+小结（2026-12-16 21:20 更新）：**15 项全部已验证**（启动、GPU、触摸、Wi-Fi、蓝牙、音频、音量键、
+传感器/自动旋转、移动数据、短信、VoLTE 通话、休眠/唤醒、中文输入、指纹含解锁、锁屏）。
+**保留项（不是未验证）**：休眠需用电池（充电时内核拒绝 suspend）；r5 曾见一次 suspend
+resume -5（r7 连续 2 次未复现）；modem 偶尔开机起不来（重启可恢复，r7 首次 boot 即如此）；
+移动数据是**手动连接** CTNET。
 **2026-12-16**：最终干净构建 **r7** 上复验通过——桌面/触控/中文键盘/锁屏指纹（用户确认）、
-传感器、fprintd+overlay、蓝牙（bootmac）、**移动数据**（手动连 CTNET + 蜂窝 TCP）；
-**休眠/唤醒**实测见第 12 项。
-仍未做：两处音频听感、P4 正式切换。
+传感器、fprintd+overlay、蓝牙（bootmac）、**移动数据**（手动连 CTNET + 蜂窝 TCP）、
+**媒体音频**（测试音，用户确认）、**VoLTE 通话音频**（拨 10000，用户确认）、
+**休眠/唤醒**（连续 2 次，modem 幸存）。
+仍未做：P4 正式切换。
 
 ## 三、镜像里有什么、现场里有什么（重要）
 
