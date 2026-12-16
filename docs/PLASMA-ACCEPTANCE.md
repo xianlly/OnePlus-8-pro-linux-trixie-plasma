@@ -60,7 +60,8 @@ resume -5（r7 连续 2 次未复现）；modem 偶尔开机起不来（重启�
 传感器、fprintd+overlay、蓝牙（bootmac）、**移动数据**（手动连 CTNET + 蜂窝 TCP）、
 **媒体音频**（测试音，用户确认）、**VoLTE 通话音频**（拨 10000，用户确认）、
 **休眠/唤醒**（连续 2 次，modem 幸存）。
-仍未做：P4 正式切换。
+仍未做：**无**。**P4 完成**（2026-12-16 20:50）：boot_a 写入 switchroot 镜像，普通重启
+直接进 trixie；boot/dtbo 已备份到 D: `oneplus8pro-snapshots\boot-backup-2026-12-16\`。
 
 ## 三、镜像里有什么、现场里有什么（重要）
 
