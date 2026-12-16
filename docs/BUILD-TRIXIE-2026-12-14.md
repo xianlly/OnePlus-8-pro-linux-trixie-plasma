@@ -274,6 +274,31 @@ in addition to `libqmi 1.38`, a single gsm profile and the CTNET settings.
 | sensors / fprintd | iio-sensor-proxy active, fprintd active, overlay running, 0 tmpfiles warnings |
 | failed units | grow-rootfs, smartmontools, + 2 (same as the other trixie boots) |
 
+## Eighth finding (2026-12-16 13:10): `autoconnect=no` is not a valid NM keyfile value
+
+Booting r5 again (modem stuck in `enabling`/`DeviceNotReady`), every ~2 s the shell
+showed **“连接 CTNET 已禁用”** and the NM log had `policy: auto-activating connection
+'CTNET'` despite the keyfile saying `autoconnect=no`. The reason was in the journal:
+
+```
+keyfile: connection.autoconnect: 无效设置：键文件包含键“autoconnect”，其值无法解析。
+```
+
+NetworkManager keyfile booleans are `true`/`false`; `yes`/`no` is rejected and the
+setting falls back to its default (autoconnect **yes**). Stage 60 had written
+`autoconnect=no` — so the “disable autoconnect” fix never took effect. On the first
+r5 boot the modem happened to be ready, so CTNET auto-connected and it looked fine;
+with the modem in `enabling` the same invalid value produced the notification storm
+again.
+
+Fix: stage 60 writes `autoconnect=false`; stage 62 asserts that and also rejects
+`autoconnect*=yes|no|on|off|1|0` in any keyfile. Verified live: `nmcli con mod
+CTNET connection.autoconnect no` rewrites the keyfile to `autoconnect=false`, the
+auto-activation loop stops (0 in 10 s) and the popups stop.
+
+**Consequence**: `plasma-trixie-20261215-r5.tar.zst` (a9f71c81…) carries the invalid
+value and is superseded; rebuild as r6.
+
 ## Snapshot (final: 2026-12-16 r5)
 
 | item | value |

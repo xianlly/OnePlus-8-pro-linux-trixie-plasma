@@ -146,12 +146,18 @@ done)
 if [ -z "$extra" ]; then echo "  ok       no gsm profile besides CTNET"; else
     printf '  BAD      extra gsm profiles: %s\n' "$extra"; bad=$((bad+1)); fi
 cn="$nm/CTNET.nmconnection"
-if [ -f "$cn" ] && grep -q '^autoconnect=no' "$cn" && ! grep -q '^autoconnect-retries=' "$cn" \
+if [ -f "$cn" ] && grep -q '^autoconnect=false' "$cn" && ! grep -q '^autoconnect-retries=' "$cn" \
    && grep -q '^password=' "$cn" && ! grep -q '^password=REDACTED' "$cn"; then
-    echo "  ok       CTNET autoconnect=no (manual connect), password present"
+    echo "  ok       CTNET autoconnect=false (manual connect), password present"
 else
-    echo "  BAD      CTNET must be autoconnect=no / no retries line / password present"; bad=$((bad+1))
+    echo "  BAD      CTNET must be autoconnect=false / no retries line / password present"; bad=$((bad+1))
 fi
+# NM keyfile booleans are true/false — "yes"/"no" are rejected by the keyfile
+# parser ("connection.autoconnect: 无效设置") and the setting silently falls back
+# to its default (autoconnect yes → the r5 "CTNET 已禁用" popup storm on 2026-12-16).
+bools=$(grep -nE '^autoconnect[^=]*=(yes|no|on|off|1|0)$' "$nm"/*.nmconnection 2>/dev/null | sed 's|.*/||')
+if [ -z "$bools" ]; then echo "  ok       NM keyfile booleans use true/false"; else
+    printf '  BAD      invalid NM keyfile booleans: %s\n' "$bools"; bad=$((bad+1)); fi
 
 echo "  problems: $bad"
 [ "$bad" -eq 0 ] || die "closure is not satisfied — do not ship or boot this rootfs"

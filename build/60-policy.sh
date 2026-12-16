@@ -62,15 +62,15 @@ if [ -f "$CTNET" ]; then
         die "CTNET has no real password in $CTNET — set it on the build host (nmcli con mod CTNET gsm.password …) before building"
     fi
     if grep -q '^autoconnect=' "$CTNET"; then
-        sed -i 's/^autoconnect=.*/autoconnect=no/' "$CTNET"
+        sed -i 's/^autoconnect=.*/autoconnect=false/' "$CTNET"
     else
-        awk '/^\[connection\]$/{print; print "autoconnect=no"; next} {print}' "$CTNET" > "$CTNET.tmp"
+        awk '/^\[connection\]$/{print; print "autoconnect=false"; next} {print}' "$CTNET" > "$CTNET.tmp"
         mv "$CTNET.tmp" "$CTNET"
     fi
     # no infinite retry loop
     sed -i '/^autoconnect-retries=/d' "$CTNET"
     chmod 600 "$CTNET"
-    echo "  CTNET: autoconnect=no, password present"
+    echo "  CTNET: autoconnect=false, password present"
 else
     warn "CTNET.nmconnection missing — mobile data will not come up"
 fi
