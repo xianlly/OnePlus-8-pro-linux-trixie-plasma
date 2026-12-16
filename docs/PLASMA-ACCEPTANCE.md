@@ -44,18 +44,18 @@
 | 9 | 移动数据 | 【已验证】（2026-12-14；2026-12-16 在干净构建 r5 复验） | 2026-12-14：Nura/Mobian port 的 ModemManager 1.25.95 补丁版 + libqmi 1.38 之后：`CTNET:qrtr3:activated`、`qmapmux0.1` 拿到 IPv4 `10.22.192.53/30` 与 IPv6，`cn.bing.com:443` TCP 成功。**2026-12-16 r5 干净构建**：Debian 源基线的 **ModemManager 1.24.2-2 (mhi_net) + libqmi 1.38.0-1**，`modem connected`、`qmapmux0.1 10.5.124.149/30`，`SO_BINDTODEVICE=qmapmux0.1` 的 TCP 到 `cn.bing.com:443` 成功（CTNET 为 `autoconnect=no`，NM 仍自动激活一次并成功） |
 | 10 | 短信 | 【已验证】（2026-12-14） | `mmcli -m 0 --messaging-create-sms` → `successfully sent the SMS`，并收到回环 SMS |
 | 11 | VoLTE 通话 | 【已验证（信令+音频路径）】 | **信令**：`--voice-create-call` + `--start` → `dialing → ringing-out → active`，`--hangup` 成功。**音频路径**：CS-Voice PCM (hw:0,14) 在通话中 `RUNNING`，owner = `sdx55-callaudio`；`q6voiced` 用错误设备号且会抢 PCM，已禁用。**人耳听感尚未确认** |
-| 12 | 休眠/唤醒 | 【未验证】（trixie） | trixie 上 `systemd-suspend.service` 失败过一次；`modem-wakeup-off` 已修为仅 `sleep.target`，改后未复测。Phosh 上已验证 `s2idle` 92s |
+| 12 | 休眠/唤醒 | 【部分验证】（2026-12-16，r5） | **s2idle 可进出**：`success: 1`，04:55:33 → 04:56:26（约 53 s）；唤醒后 shell/kwin、传感器、fprintd 都在，Wi-Fi 重连。**两个问题**：① 充电时内核拒绝 `battery is charging, not suspending`（需用电池）；② **唤醒后 modem 丢失**——`mhi-pci-generic 0002:01:00.0: failed to resume device: -5` → recovery → `No modems were found`，`modprobe -i mhi_net` + 重启 MM 也无法恢复，只能重启整机；按电源键唤醒有延迟；首次 suspend 时 ModemManager 崩过一次（`mm_iface_modem_count_bearers` 断言，systemd 拉起）。见 `docs/PLAN-2026-12-14.md` §4 |
 | 13 | 音量键 | 【已验证】（用户，2026-12-14） | 用户实测"音量键正常"（trixie） |
 | 14 | 锁屏 | 【已验证】（2026-12-14） | 锁屏界面正常，PIN 解锁正常，**指纹解锁正常**（用户确认） |
 | 15 | 中文输入 | 【已验证】（用户，2026-12-14） | 删掉 Plasma 会话里的 fcitx5 环境与自启后，KWin 拉起 maliit-keyboard（`startplasma-wayland --inputmethod maliit-keyboard`）。用户实测：**点输入框键盘能弹出，切 `zh-hans` 能打中文** |
 
-小结（2026-12-14 深夜更新）：**15 项中 12 项已验证**（启动、GPU、触摸、Wi-Fi、蓝牙、音量键、
-传感器/自动旋转、移动数据、短信、中文输入、指纹含解锁、锁屏）、**2 项部分**（音频听感；
-VoLTE 音频听感）、**1 项未验证**（休眠/唤醒）。
-距离"对齐 Phosh"还差：休眠/唤醒、两处音频听感。
+小结（2026-12-16 更新）：**15 项中 12 项已验证**（启动、GPU、触摸、Wi-Fi、蓝牙、音量键、
+传感器/自动旋转、移动数据、短信、中文输入、指纹含解锁、锁屏）、**3 项部分**（音频听感；
+VoLTE 音频听感；**休眠/唤醒**——s2idle 可进出，但唤醒后 modem 丢失需重启，且充电时无法休眠）。
+距离"对齐 Phosh"还差：两处音频听感、休眠后 modem 恢复。
 **2026-12-16**：最终干净构建 **r5** 上复验通过——桌面/触控/中文键盘/锁屏指纹（用户确认）、
-传感器、fprintd+overlay、**移动数据**（CTNET + 蜂窝 TCP）。仍未做：休眠/唤醒、两处音频
-听感、P4 正式切换。
+传感器、fprintd+overlay、**移动数据**（CTNET + 蜂窝 TCP）；**休眠/唤醒**实测见第 12 项。
+仍未做：两处音频听感、休眠后 modem 恢复、P4 正式切换。
 
 ## 三、镜像里有什么、现场里有什么（重要）
 
