@@ -12,8 +12,10 @@ never on the running system.
 | 20 | `20-kernel-firmware.sh` | kernel modules, **whole** `/lib/firmware`, `/usr/share/qcom`, `modinfo` closure check | working |
 | 30 | `30-hardware.sh` | `files/` overlay, fastrpc, runtime packages (recommends **on**), patched debs, the unowned musl binaries | working |
 | 35 | `35-fingerprint.sh` | the fingerprint runtime: trimmed `/usr/local/nura` (21 files, 8.6 MB) from `nura-fprintd.closure` | working |
-| 40 | `40-desktop.sh` | Plasma + greetd, `vt=7`, desktop shell first, `~/.config` ownership | working |
-| 50 | `50-ime-locale.sh` | zh_CN locale, fcitx5 + Chinese addons | working |
+| 40 | `40-desktop.sh` | Plasma + greetd, `vt=7`, desktop shell first, `~/.config` ownership, Plasma Mobile communication apps | working |
+| 42 | `42-flatpak.sh` | flatpak + Discover flatpak backend, Flathub remote on the SJTU (China) mirror | working |
+| 45 | `45-camera.sh` | libcamera 0.8.0 with the 17 Nura patches + 16 softisp tuning YAMLs, plasma-camera | working |
+| 50 | `50-ime-locale.sh` | zh_CN locale, Maliit only (fcitx5 purged) | working |
 | 60 | `60-policy.sh` | openssh **with host keys**, network profiles, power policy | working |
 | 61 | `61-enable-units.sh` | enable units via `chroot_run` (bare chroot silently fails) | working |
 | 62 | `62-verify.sh` | final closure: required paths, `display-manager`, every `ExecStart` + `ldd` (follows shell wrappers, honours `Environment=`) | **run last** |

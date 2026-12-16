@@ -171,6 +171,15 @@ else
 fi
 
 echo
+echo "=== flatpak: Flathub mirror ==="
+if chroot "$ROOT" dpkg-query -W -f='${Status}' flatpak 2>/dev/null | grep -q 'install ok installed' \
+   && grep -q 'url=https://mirror.sjtu.edu.cn/flathub' "$ROOT/var/lib/flatpak/repo/config" 2>/dev/null; then
+    echo "  ok       flatpak + flathub remote on the SJTU mirror"
+else
+    echo "  BAD      flatpak or the SJTU flathub mirror missing"; bad=$((bad+1))
+fi
+
+echo
 echo "=== camera: libcamera 0.8 (Nura patches) + plasma-camera ==="
 cam_ok=1
 [ -e "$ROOT/usr/local/lib/aarch64-linux-gnu/libcamera.so.0.8.0" ] || {
