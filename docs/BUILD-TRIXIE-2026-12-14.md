@@ -259,25 +259,39 @@ Pipeline fixes: `install_deb` now captures the apt output and **dies** if apt
 fails; stage 62 asserts `modemmanager 1.24.2*` and `mhi_net` in the qcom-soc plugin
 in addition to `libqmi 1.38`, a single gsm profile and the CTNET settings.
 
-## Snapshot (final: 2026-12-15 r2)
+## r5 build booted on the hardware (2026-12-16 12:50)
+
+`/new-root` was swapped to the r5 build (1558 packages, root:root 755, ModemManager
+1.24.2-2, libqmi 1.38.0-1) and booted with `fastboot boot`:
+
+| check | result |
+|---|---|
+| desktop / touch / Chinese keyboard / lock-screen fingerprint | **user-confirmed all normal** |
+| modem | `connected`, power on, signal 44 %, packet service attached (within 2 min) |
+| CTNET | connected; `qmapmux0.1 10.5.124.149/30`, default route via 10.5.124.150 |
+| cellular data | TCP to `cn.bing.com:443` with `SO_BINDTODEVICE=qmapmux0.1` succeeded |
+| password prompt / storm | none; NM auto-activated CTNET once (2 log lines), no retries line |
+| sensors / fprintd | iio-sensor-proxy active, fprintd active, overlay running, 0 tmpfiles warnings |
+| failed units | grow-rootfs, smartmontools, + 2 (same as the other trixie boots) |
+
+## Snapshot (final: 2026-12-16 r5)
 
 | item | value |
 |---|---|
-| file | `plasma-trixie-20261215-r2.tar.zst` |
-| location | `D:\oneplus8pro-snapshots\Plasma-Trixie-2026-12-15-r2\` and `/srv/build/` on the device |
-| size | 1,887,132,482 B (1.76 GiB) |
-| sha256 | `496d7b083e43dce80186372c91cc98d79a91046d6d507089300561691ad7240f` |
+| file | `plasma-trixie-20261215-r5.tar.zst` |
+| location | `D:\oneplus8pro-snapshots\Plasma-Trixie-2026-12-15-r5\` and `/new-root-prev5/srv/build/` on the device |
+| size | 1,887,073,274 B (1.76 GiB) |
+| sha256 | `a9f71c819afafb485d6587afc7af1a6d4a1d5e0e679917a0e5c87ab2922d8763` |
 | integrity | `zstd -t` OK; sha256 identical on the device and on D:, `sha256sum -c` OK |
-| unc. | 5,742,643,200 B, 142,344 entries |
+| unc. | 5,743,114,240 B, 142,289 entries |
 
-Superseded: `plasma-trixie-20261214.tar.zst` (d2a699e9…, lacks fprintd enable +
-overlay) and `plasma-trixie-20261215.tar.zst` (847c95f0…, root dir owned by
-mobian → no sensors).
+Superseded: r1 (847c95f0), r2 (496d7b08), r3 (ef90db95), r4 (2461f425),
+`plasma-trixie-20261214.tar.zst` (d2a699e9).
 
 Excluded (contents only, directories kept): `/proc`, `/sys`, `/run`, `/tmp`,
 `/var/log/journal`, `/var/cache/apt/archives`. All rebuild on boot.
 
-Restore: `zstd -dc plasma-trixie-20261215-r2.tar.zst | tar -C /mnt -xpf -` from a
+Restore: `zstd -dc plasma-trixie-20261215-r5.tar.zst | tar -C /mnt -xpf -` from a
 rescue environment, never over a root you are currently running from.
 
 **Credentials**: the snapshot contains the real Wi-Fi and APN credentials. Do not
@@ -285,6 +299,8 @@ publish it as-is.
 
 ## Not done here
 
-- booting this new rootfs on the hardware (that is the P3/P4 test; the running
-  trixie tree is the previously verified one, not this fresh build).
-- `90-switch.sh` (P4).
+- `90-switch.sh` (P4, default boot switch).
+- two audio by-ear confirmations; suspend/resume on trixie.
+
+The r5 build has been booted on the hardware (see above); the P3/P4 items above
+are the only acceptance work left.

@@ -23,11 +23,13 @@
 
 ## 二、15 项验收状态（trixie 构建，2026-12-13 实测）
 
-> 2026-12-15 00:20：P2 干净重建的 trixie rootfs（1558 包）已**真机启动验证**：
-> Plasma Mobile、maliit、ModemManager、传感器、hexagonrpcd、81voltd 均 active；
-> 新 rootfs 上**录入指纹 + 锁屏指纹解锁成功**（用户确认）。启动暴露的两处缺失
-> （fprintd 未 enable、overlay 未进 files/）已修复并提交，**快照 d2a699e9 需按修复后的
-> 仓库重跑**。详见 `docs/BUILD-TRIXIE-2026-12-14.md`。
+> 2026-12-16 12:50：**最终干净构建 r5** 已通过真机启动验证（`fastboot boot`）：
+> 桌面、触控、中文键盘、锁屏指纹**用户确认全部正常**；传感器、fprintd/overlay 正常；
+> **移动数据在干净构建上验证通过**：modem `connected / power on / attached`
+> （ModemManager **1.24.2-2 mhi-net** + libqmi **1.38.0-1**），CTNET 连上
+> `qmapmux0.1 10.5.124.149/30`，绑该接口 TCP 到 `cn.bing.com:443` 成功。
+> 快照 `plasma-trixie-20261215-r5.tar.zst`（sha256 `a9f71c81…`）。详见
+> `docs/BUILD-TRIXIE-2026-12-14.md`。r1–r4 均已被取代（见各自 README）。
 
 | # | 验收项 | 状态 | 证据 / 说明 |
 |---|---|---|---|
@@ -39,7 +41,7 @@
 | 6 | 音频 | 【部分验证】 | 通话外音频：sink「内置音频 Speaker playback」+ source「Stereo Microphones」在；`pw-play` 成功（forky 桌面会话有人耳确认，trixie 未单独确认） |
 | 7 | 传感器/自动旋转 | 【已验证】 | 发现 4 个传感器：proximity(stk2232)、ambient_light(tcs3701)、accel(lsm6dsm)、rotv；`AccelerometerOrientation="normal"`；**用户确认屏幕会跟着旋转**。前提：载入 iio-sensor-proxy 3.9 + libssc（见 §三） |
 | 8 | 指纹（含解锁） | 【已验证】（2026-12-14） | 录入 `enroll-completed`、`fprintd-verify` `verify-match`、**锁屏指纹解锁成功**（用户确认）。修复链：D-Bus 策略 + polkit 动作 + 状态目录 → `goodix-fp-overlay` 编译安装 → kscreenlocker 降层 Top → 锁屏 QML 任意成功即解锁 → 去掉 `kde-fingerprint` 里阻塞的 `auth pam_kwallet5`。见 `docs/FINGERPRINT.md` |
-| 9 | 移动数据 | 【已验证】（2026-12-14） | Nura/Mobian port 的 ModemManager 1.25.95 补丁版 + libqmi 1.38 之后：`CTNET:qrtr3:activated`、`qmapmux0.1` 拿到 IPv4 `10.22.192.53/30` 与 IPv6，`cn.bing.com:443` TCP 成功。见 `docs/MOBILE-DATA-2026-12-14.md` |
+| 9 | 移动数据 | 【已验证】（2026-12-14；2026-12-16 在干净构建 r5 复验） | 2026-12-14：Nura/Mobian port 的 ModemManager 1.25.95 补丁版 + libqmi 1.38 之后：`CTNET:qrtr3:activated`、`qmapmux0.1` 拿到 IPv4 `10.22.192.53/30` 与 IPv6，`cn.bing.com:443` TCP 成功。**2026-12-16 r5 干净构建**：Debian 源基线的 **ModemManager 1.24.2-2 (mhi_net) + libqmi 1.38.0-1**，`modem connected`、`qmapmux0.1 10.5.124.149/30`，`SO_BINDTODEVICE=qmapmux0.1` 的 TCP 到 `cn.bing.com:443` 成功（CTNET 为 `autoconnect=no`，NM 仍自动激活一次并成功） |
 | 10 | 短信 | 【已验证】（2026-12-14） | `mmcli -m 0 --messaging-create-sms` → `successfully sent the SMS`，并收到回环 SMS |
 | 11 | VoLTE 通话 | 【已验证（信令+音频路径）】 | **信令**：`--voice-create-call` + `--start` → `dialing → ringing-out → active`，`--hangup` 成功。**音频路径**：CS-Voice PCM (hw:0,14) 在通话中 `RUNNING`，owner = `sdx55-callaudio`；`q6voiced` 用错误设备号且会抢 PCM，已禁用。**人耳听感尚未确认** |
 | 12 | 休眠/唤醒 | 【未验证】（trixie） | trixie 上 `systemd-suspend.service` 失败过一次；`modem-wakeup-off` 已修为仅 `sleep.target`，改后未复测。Phosh 上已验证 `s2idle` 92s |
@@ -51,6 +53,9 @@
 传感器/自动旋转、移动数据、短信、中文输入、指纹含解锁、锁屏）、**2 项部分**（音频听感；
 VoLTE 音频听感）、**1 项未验证**（休眠/唤醒）。
 距离"对齐 Phosh"还差：休眠/唤醒、两处音频听感。
+**2026-12-16**：最终干净构建 **r5** 上复验通过——桌面/触控/中文键盘/锁屏指纹（用户确认）、
+传感器、fprintd+overlay、**移动数据**（CTNET + 蜂窝 TCP）。仍未做：休眠/唤醒、两处音频
+听感、P4 正式切换。
 
 ## 三、镜像里有什么、现场里有什么（重要）
 
