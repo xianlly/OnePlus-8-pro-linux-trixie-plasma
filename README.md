@@ -74,8 +74,8 @@ meta/         raw dumps from the verified device (package list, unit list, kerne
 If you already run the Mobian `qcom-wip` image for this phone:
 
 ```sh
-sudo git clone https://github.com/<you>/oneplus8pro-forky /usr/local/src/oneplus8pro-forky
-cd /usr/local/src/oneplus8pro-forky
+sudo git clone https://github.com/xianlly/OnePlus-8-pro-linux-trixie-plasma /usr/local/src/oneplus8pro-trixie
+cd /usr/local/src/oneplus8pro-trixie
 sudo ./apply/10-install-files.sh     # units, udev rules, helper scripts
 sudo ./apply/20-sensors.sh           # sensor stack (needs the artefacts below)
 sudo ./apply/30-fingerprint.sh       # QSEE TEE layers for the Goodix TA

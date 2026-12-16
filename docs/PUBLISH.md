@@ -3,8 +3,8 @@
 ## 1. Create the GitHub repository
 
 ```sh
-cd /path/to/oneplus8pro-forky
-git remote add origin git@github.com:<you>/oneplus8pro-forky.git
+cd /path/to/oneplus8pro-trixie
+git remote add origin https://github.com/xianlly/OnePlus-8-pro-linux-trixie-plasma.git
 git push -u origin main
 ```
 

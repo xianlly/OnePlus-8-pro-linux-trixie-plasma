@@ -75,7 +75,7 @@ Plasma Mobile 6.7.4（Debian forky 版本）存在 **【上游阻塞】** ——
 ### 3.1 仓库（唯一权威版本，有 git 历史）
 
 ```
-D:\oneplus8pro-snapshots\repo\oneplus8pro-forky     119 文件，HEAD=95a0ed1
+D:\oneplus8pro-snapshots\repo\oneplus8pro-trixie     119 文件，HEAD=95a0ed1
   docs/      STATUS SENSORS FINGERPRINT SLEEP IMS CAMERA IME I18N PLASMA BUILD RESTORE PUBLISH CREDITS
   build/     README.md lib.sh 10-bootstrap 15-base-config 20/21-kernel-firmware 30/31-hardware 40-desktop 50-ime-locale 60-policy 61-enable-units 90-switch
   apply/     60-telephony.sh 等 9 个幂等脚本（面向已装系统）
@@ -288,7 +288,7 @@ systemctl -M trial --failed
 【现状（已验证，勿重复探索）】
 - ssh forkyroot → <device-lan-ip>；内核 7.2.0；根分区 /dev/sda23，UUID 53435945-dd1f-442b-aa82-a0991c92c96f；12G/196G。
 - 当前是纯 Phosh（唯一会话 phosh.desktop），硬件全部正常，中文拼音可用（uim，仅单字）。
-- 仓库：D:\oneplus8pro-snapshots\repo\oneplus8pro-forky（119 文件，HEAD 95a0ed1）。
+- 仓库：D:\oneplus8pro-snapshots\repo\oneplus8pro-trixie（119 文件，HEAD 95a0ed1）。
 - 备份：forky-pre-plasma.tar.zst（4.04G，sha256 1a216d8f…）、rescue3.img（已验证可救机）。
 - Plasma Mobile 6.7.4 存在上游阻塞：LockscreenOverlay/raiselockscreenplugin 循环重建覆盖层，
   解锁后点击被吞（已验证）。因此"与 Phosh 一致的移动外壳体验"当前不可达。

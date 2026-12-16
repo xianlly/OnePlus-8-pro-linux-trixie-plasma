@@ -115,7 +115,7 @@ D: 上的 `Plasma-Trixie-2026-12-13` 快照拍摄于 2026-12-13 21:53（本地�
 
 | 位置 | 内容 | 状态 |
 |---|---|---|
-| `D:\oneplus8pro-snapshots\repo\oneplus8pro-forky` | 唯一权威仓库，39 个提交 | 工作树干净，HEAD=`f17d939` 之后（本文档提交后变） |
+| `D:\oneplus8pro-snapshots\repo\oneplus8pro-trixie` | 唯一权威仓库，39 个提交 | 工作树干净，HEAD=`f17d939` 之后（本文档提交后变） |
 | `Plasma-Trixie-2026-12-13/trixie-plasma-mobile-20261213.tar.zst` | 2.16 GB，sha256 `261955d5…` | **可用外壳**；缺传感器/MM/wakeup 修复 |
 | `Plasma-Desktop-2026-12-13/plasma-desktop-20261213.tar.zst` | 2.18 GB，sha256 `2bd7f817…` | forky + 桌面外壳（触控/音频/音量键已验证） |
 | `Plasma-Clean-2026-12-13/plasma-clean-20261213.tar.zst` | 1.75 GB，sha256 `e5c92fcb…` | forky 干净构建（无外壳） |
