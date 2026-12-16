@@ -13,7 +13,8 @@ never on the running system.
 | 30 | `30-hardware.sh` | `files/` overlay, fastrpc, runtime packages (recommends **on**), patched debs, the unowned musl binaries | working |
 | 35 | `35-fingerprint.sh` | the fingerprint runtime: trimmed `/usr/local/nura` (21 files, 8.6 MB) from `nura-fprintd.closure` | working |
 | 40 | `40-desktop.sh` | Plasma + greetd, `vt=7`, desktop shell first, `~/.config` ownership, Plasma Mobile communication apps | working |
-| 42 | `42-flatpak.sh` | flatpak + Discover flatpak backend, Flathub remote on the SJTU (China) mirror | working |
+| 42 | `42-flatpak.sh` | flatpak + Discover flatpak backend, Flathub remote on the USTC (China) mirror, AppStream metadata | working |
+| 43 | `43-waydroid.sh` | waydroid (trixie-backports) + LineageOS 20 images via `waydroid init` | working |
 | 45 | `45-camera.sh` | libcamera 0.8.0 with the 17 Nura patches + 16 softisp tuning YAMLs, plasma-camera | working |
 | 50 | `50-ime-locale.sh` | zh_CN locale, Maliit only (fcitx5 purged) | working |
 | 60 | `60-policy.sh` | openssh **with host keys**, network profiles, power policy | working |

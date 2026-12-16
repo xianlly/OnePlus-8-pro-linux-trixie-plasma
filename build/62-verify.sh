@@ -171,6 +171,18 @@ else
 fi
 
 echo
+echo "=== waydroid: Android in a container ==="
+if chroot "$ROOT" dpkg-query -W -f='${Status}' waydroid 2>/dev/null | grep -q 'install ok installed' \
+   && [ -f "$ROOT/var/lib/waydroid/waydroid.cfg" ] \
+   && [ -f "$ROOT/var/lib/waydroid/images/system.img" ] \
+   && [ -f "$ROOT/var/lib/waydroid/images/vendor.img" ] \
+   && [ -e "$ROOT/etc/systemd/system/multi-user.target.wants/waydroid-container.service" ]; then
+    echo "  ok       waydroid 1.6.3 + images + waydroid-container enabled"
+else
+    echo "  BAD      waydroid, its images or the container service missing"; bad=$((bad+1))
+fi
+
+echo
 echo "=== flatpak: Flathub mirror + appstream ==="
 if chroot "$ROOT" dpkg-query -W -f='${Status}' flatpak 2>/dev/null | grep -q 'install ok installed' \
    && grep -q 'url=https://mirrors.ustc.edu.cn/flathub' "$ROOT/var/lib/flatpak/repo/config" 2>/dev/null \
