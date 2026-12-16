@@ -13,6 +13,16 @@ port — that work is the foundation this builds on (see [Credits](#credits)).
 
 > Verified on a real IN2020, December 2026. Every claim in the status table below
 > was measured on the device, not assumed.
+>
+> **Also in this repository: Debian 13 (trixie) + Plasma Mobile 6.3.6.** A second,
+> reproducible build pipeline (`build/10-bootstrap.sh` … `build/62-verify.sh`,
+> `files/`, `patches/`) produces the trixie + Plasma rootfs; the 15-item acceptance
+> table and the history of the clean-build findings are in
+> [`docs/PLASMA-ACCEPTANCE.md`](docs/PLASMA-ACCEPTANCE.md) and
+> [`docs/BUILD-TRIXIE-2026-12-14.md`](docs/BUILD-TRIXIE-2026-12-14.md)
+> (plan/timeline: [`docs/PLAN-2026-12-14.md`](docs/PLAN-2026-12-14.md)).
+> On 2026-12-16, **all 15 acceptance items are verified** on the r7 snapshot;
+> trixie is the device's default boot (boot_a), Phosh remains on the sda23 root.
 
 ---
 
