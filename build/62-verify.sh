@@ -171,12 +171,13 @@ else
 fi
 
 echo
-echo "=== flatpak: Flathub mirror ==="
+echo "=== flatpak: Flathub mirror + appstream ==="
 if chroot "$ROOT" dpkg-query -W -f='${Status}' flatpak 2>/dev/null | grep -q 'install ok installed' \
-   && grep -q 'url=https://mirror.sjtu.edu.cn/flathub' "$ROOT/var/lib/flatpak/repo/config" 2>/dev/null; then
-    echo "  ok       flatpak + flathub remote on the SJTU mirror"
+   && grep -q 'url=https://mirrors.ustc.edu.cn/flathub' "$ROOT/var/lib/flatpak/repo/config" 2>/dev/null \
+   && [ -e "$ROOT/var/lib/flatpak/appstream/flathub/aarch64/active" ]; then
+    echo "  ok       flatpak + flathub (USTC) + appstream metadata"
 else
-    echo "  BAD      flatpak or the SJTU flathub mirror missing"; bad=$((bad+1))
+    echo "  BAD      flatpak, the USTC flathub mirror or its appstream metadata is missing"; bad=$((bad+1))
 fi
 
 echo
