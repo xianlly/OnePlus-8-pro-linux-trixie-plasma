@@ -171,6 +171,25 @@ else
 fi
 
 echo
+echo "=== camera: libcamera 0.8 (Nura patches) + plasma-camera ==="
+cam_ok=1
+[ -e "$ROOT/usr/local/lib/aarch64-linux-gnu/libcamera.so.0.8.0" ] || {
+    echo "  BAD      libcamera 0.8 not installed"; cam_ok=0; }
+for y in imx689 imx586 s5k3m5 imx471; do
+    [ -f "$ROOT/usr/local/share/libcamera/ipa/softisp/$y.yaml" ] || {
+        echo "  BAD      softisp tuning $y.yaml missing"; cam_ok=0; }
+done
+[ -x "$ROOT/usr/bin/plasma-camera" ] || {
+    echo "  BAD      plasma-camera missing"; cam_ok=0; }
+[ -f "$ROOT/usr/share/applications/org.kde.plasma.camera.desktop" ] || {
+    echo "  BAD      plasma-camera .desktop missing"; cam_ok=0; }
+if [ "$cam_ok" = 1 ]; then
+    echo "  ok       libcamera 0.8 + tuning YAMLs + plasma-camera"
+else
+    bad=$((bad+1))
+fi
+
+echo
 echo "=== communication apps: phone / SMS / phonebook ==="
 comm_ok=1
 for p in plasma-mobile-phone plasma-dialer spacebar plasma-phonebook calindori mmsd-tng callaudiod; do

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: CC0-1.0
+%YAML 1.1
+---
+version: 1
+algorithms:
+  - BlackLevel:
+      blackLevel: 4096
+  - Awb:
+      # Gains below 1.0 keep the balance when red or blue is stronger
+      # than green
+      minGain: 0.25
+  - Adjust:
+  - Agc:
+...

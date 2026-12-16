@@ -3,6 +3,16 @@
 **Status: partially working. Parked deliberately — this document records what was
 measured so the next person does not have to rediscover it.**
 
+> **2026-12-16: fixed on the trixie/Plasma build.** The kernel already has the Nura
+> drivers (imx689 / imx586 / s5k3m5 / imx471 + the VCMs, qcom_camss); the user space
+> now comes from the Nura camera stack: **libcamera 0.8.0** with the 17 Nura
+> libcamera patches (sensor properties, contrast autofocus, phase-detection AF,
+> nearly-grey AWB) and the 16 softisp tuning YAMLs, plus **plasma-camera**
+> (`build/45-camera.sh`, patches in `patches/libcamera/`, tuning in
+> `patches/libcamera-tuning/`). Verified on the device: `cam -l` lists the 5
+> cameras with their tuning files, and plasma-camera streams the main imx689 at
+> 4000x3000 with AF running. The notes below record the earlier forky state.
+
 On a real device the camera does open and stream through libcamera (PipeWire
 exposes it as "Qualcomm Camera Subsystem"; Megapixels and GNOME Snapshot are
 installed). Three problems remain:
