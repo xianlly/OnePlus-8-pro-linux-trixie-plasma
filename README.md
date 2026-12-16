@@ -1,28 +1,26 @@
-# Debian forky + Phosh on the OnePlus 8 Pro
+# OnePlus 8 Pro — Debian trixie + Plasma Mobile (and the forky + Phosh port)
 
 **English** · [中文](#中文说明)
 
-A reproducible, fully documented Debian *forky/sid* + **Phosh** port for the
-**OnePlus 8 Pro** (`instantnoodlep`, IN2020 / IN2023, Snapdragon 865 / SM8250),
-running the mainline postmarketOS kernel.
+A reproducible Debian build for the **OnePlus 8 Pro** (`instantnoodlep`, IN2020 / IN2023,
+Snapdragon 865 / SM8250), running the mainline postmarketOS kernel.
 
-This repository is the **configuration and fix layer**: everything that turns a
-working Mobian `qcom-wip` image into a phone where the sensors, the under-display
-fingerprint reader and suspend actually work. It is not a from-scratch kernel
-port — that work is the foundation this builds on (see [Credits](#credits)).
+**Current: Debian 13 (trixie) + Plasma Mobile 6.3.6** — built from scratch by the
+`build/10-bootstrap.sh` … `build/62-verify.sh` pipeline (`build/`, `files/`, `patches/`)
+and verified on the real device 2026-12-16: **all 15 acceptance items pass**, trixie
+is the default boot (`boot_a`). See
+[`docs/PLASMA-ACCEPTANCE.md`](docs/PLASMA-ACCEPTANCE.md),
+[`docs/BUILD-TRIXIE-2026-12-14.md`](docs/BUILD-TRIXIE-2026-12-14.md) and the plan/timeline
+[`docs/PLAN-2026-12-14.md`](docs/PLAN-2026-12-14.md).
 
-> Verified on a real IN2020, December 2026. Every claim in the status table below
-> was measured on the device, not assumed.
->
-> **Also in this repository: Debian 13 (trixie) + Plasma Mobile 6.3.6.** A second,
-> reproducible build pipeline (`build/10-bootstrap.sh` … `build/62-verify.sh`,
-> `files/`, `patches/`) produces the trixie + Plasma rootfs; the 15-item acceptance
-> table and the history of the clean-build findings are in
-> [`docs/PLASMA-ACCEPTANCE.md`](docs/PLASMA-ACCEPTANCE.md) and
-> [`docs/BUILD-TRIXIE-2026-12-14.md`](docs/BUILD-TRIXIE-2026-12-14.md)
-> (plan/timeline: [`docs/PLAN-2026-12-14.md`](docs/PLAN-2026-12-14.md)).
-> On 2026-12-16, **all 15 acceptance items are verified** on the r7 snapshot;
-> trixie is the device's default boot (boot_a), Phosh remains on the sda23 root.
+**Earlier: Debian forky/sid + Phosh** — the original port. Its sensor, fingerprint,
+sleep and telephony fixes are the base the trixie build reuses, and the `apply/`
+scripts and the `docs/STATUS.md` table below still describe that system. This
+repository is the **configuration and fix layer**, not a from-scratch kernel port
+(see [Credits](#credits)).
+
+> The tables below describe the **forky + Phosh** system (verified on a real IN2020,
+> December 2026) unless marked otherwise.
 
 ---
 
@@ -181,13 +179,20 @@ Full, link-by-link attribution: [`docs/CREDITS.md`](docs/CREDITS.md).
 # 中文说明
 
 **适用于一加 8 Pro（`instantnoodlep`，IN2020 / IN2023，骁龙 865 / SM8250）的
-Debian forky/sid + Phosh 移植**，使用主线 postmarketOS 内核。
+Debian trixie + Plasma Mobile（以及更早的 forky + Phosh 移植）**，使用主线
+postmarketOS 内核。
 
-本仓库是**配置与修复层**：把一套能启动的 Mobian `qcom-wip` 镜像，变成传感器、
-屏下指纹、休眠都真正可用的手机。内核与设备支持不是本仓库的成果，见下方致谢。
+**当前（2026-12-16）：Debian 13（trixie）+ Plasma Mobile 6.3.6** —— 由
+`build/10-bootstrap.sh` … `build/62-verify.sh` 全自动构建，真机验证 **15 项验收全部通过**，
+trixie 已是默认启动（boot_a）。详见 [`docs/PLASMA-ACCEPTANCE.md`](docs/PLASMA-ACCEPTANCE.md)、
+[`docs/BUILD-TRIXIE-2026-12-14.md`](docs/BUILD-TRIXIE-2026-12-14.md) 和
+[`docs/PLAN-2026-12-14.md`](docs/PLAN-2026-12-14.md)。
 
-> 在真机 IN2020 上于 2026 年 12 月逐项实测，下表每一条都有设备上的实测数据，
-> 不是推测。
+**更早：Debian forky/sid + Phosh** —— 最初的移植；它的传感器、指纹、休眠、语音修复是
+trixie 构建复用的基础，`apply/` 脚本与 `docs/STATUS.md` 表格仍然描述这套系统。
+本仓库是**配置与修复层**，内核与设备支持不是本仓库的成果（见下方致谢）。
+
+> 下文的表格默认描述 **forky + Phosh** 系统（2026 年 12 月在真机 IN2020 上逐项实测）。
 
 ## 硬件状态
 
