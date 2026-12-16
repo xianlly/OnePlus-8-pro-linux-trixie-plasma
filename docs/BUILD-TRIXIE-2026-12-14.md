@@ -343,24 +343,37 @@ reverse-dependency removal) and re-installs qcom-phone-utils if it is still miss
 stage 62 asserts qcom-phone-utils + `/usr/bin/bootmac` +
 `bluetooth.target.wants/bootmac-bluetooth.service`.
 
-## Snapshot (final: 2026-12-16 r6)
+## r7 build booted on the hardware (2026-12-16 20:30)
+
+`/new-root` swapped to r7 (1558 packages, qcom-phone-utils installed) and booted
+with `fastboot boot`:
+
+| check | result |
+|---|---|
+| Bluetooth | bootmac-bluetooth.service active; hci0 `02:00:AA:BB:CC:DD` `UP RUNNING`; `btmgmt info` 1 controller; `bluetoothctl list` shows it |
+| NM | CTNET `autoconnect=false`; 0 invalid-key warnings; 0 CTNET lines; 1 auto-activation (Wi-Fi) |
+| modem | **this boot: `disabled` / power off** (known intermittent bring-up; no data test possible this boot) |
+| sensors / fprintd | iio-sensor-proxy active, fprintd active, overlay running, 0 tmpfiles warnings |
+| root | `/ root:root 755`, ModemManager 1.24.2-2, libqmi 1.38.0-1 |
+
+## Snapshot (final: 2026-12-16 r7)
 
 | item | value |
 |---|---|
-| file | `plasma-trixie-20261216-r6.tar.zst` |
-| location | `D:\oneplus8pro-snapshots\Plasma-Trixie-2026-12-16-r6\` and `/new-root-prev6/srv/build/` on the device |
-| size | 1,887,069,329 B (1.76 GiB) |
-| sha256 | `60cde568aa7e482a1230bb7c06606506d49a3d72b8c880b58c5459e3287b4b74` |
+| file | `plasma-trixie-20261216-r7.tar.zst` |
+| location | `D:\oneplus8pro-snapshots\Plasma-Trixie-2026-12-16-r7\` and `/new-root-prev7/srv/build/` on the device |
+| size | 1,887,124,449 B (1.76 GiB) |
+| sha256 | `73726b5bc6be5b56f70c8bc7fc8531f90187c5f64f9a1e450dc2e90777938551` |
 | integrity | `zstd -t` OK; sha256 identical on the device and on D:, `sha256sum -c` OK |
-| unc. | 5,743,114,240 B, 142,289 entries |
+| unc. | 5,743,226,880 B, 142,311 entries |
 
 Superseded: r1 (847c95f0), r2 (496d7b08), r3 (ef90db95), r4 (2461f425),
-r5 (a9f71c81), `plasma-trixie-20261214.tar.zst` (d2a699e9).
+r5 (a9f71c81), r6 (60cde568), `plasma-trixie-20261214.tar.zst` (d2a699e9).
 
 Excluded (contents only, directories kept): `/proc`, `/sys`, `/run`, `/tmp`,
 `/var/log/journal`, `/var/cache/apt/archives`. All rebuild on boot.
 
-Restore: `zstd -dc plasma-trixie-20261216-r6.tar.zst | tar -C /mnt -xpf -` from a
+Restore: `zstd -dc plasma-trixie-20261216-r7.tar.zst | tar -C /mnt -xpf -` from a
 rescue environment, never over a root you are currently running from.
 
 **Credentials**: the snapshot contains the real Wi-Fi and APN credentials. Do not

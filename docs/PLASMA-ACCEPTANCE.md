@@ -23,14 +23,15 @@
 
 ## 二、15 项验收状态（trixie 构建，2026-12-13 实测）
 
-> 2026-12-16 19:20：**最终干净构建 r6** 已通过真机启动验证（`fastboot boot`）：
-> 0 条 NM keyfile 无效值警告、0 次 CTNET 自动激活（qrtr3 默认 disconnected）、
-> modem `connected`；传感器、fprintd/overlay、桌面正常。**移动数据为手动连接**：
-> `nmcli conn up CTNET` → `qmapmux0.1 10.9.136.130`，绑该接口 TCP 到
-> `cn.bing.com:443` 成功。（r5 的 `autoconnect=no` 是非法 keyfile 值 → NM 回落
-> autoconnect yes；已在真机验证 `autoconnect=false` 修复后重建。）
-> 快照 `plasma-trixie-20261216-r6.tar.zst`（sha256 `60cde568…`）。详见
-> `docs/BUILD-TRIXIE-2026-12-14.md`。r1–r5 均已被取代（见各自 README）。
+> 2026-12-16 20:30：**最终干净构建 r7** 已通过真机启动验证（`fastboot boot`）：
+> 蓝牙恢复（hci0 `02:00:AA:BB:CC:DD` `UP RUNNING`、btmgmt 1 controller、bluetoothctl
+> 列出、扫描能发现设备）；0 条 NM keyfile 无效值警告、0 次 CTNET 自动激活、传感器/
+> fprintd/overlay 正常。**移动数据为手动连接**：`nmcli conn up CTNET` → `qmapmux0.1`
+> （r6 上验证过 10.9.136.130 + 蜂窝 TCP；r7 这次 boot modem 为 disabled，已知不稳定，
+> 未测数据）。快照 `plasma-trixie-20261216-r7.tar.zst`（sha256 `73726b5b…`）。详见
+> `docs/BUILD-TRIXIE-2026-12-14.md`。r1–r6 均已被取代（见各自 README）。
+> （r6 没有蓝牙：libqmi 1.38 单独升级让 apt 卸掉 `qcom-phone-utils`/bootmac；已修。）
+> （r5 的 `autoconnect=no` 是非法 keyfile 值 → NM 回落 autoconnect yes；已在 r6 修复。）
 
 | # | 验收项 | 状态 | 证据 / 说明 |
 |---|---|---|---|
@@ -38,7 +39,7 @@
 | 2 | GPU | 【已验证】 | kwin_wayland 接管 DSI-1，plasmashell 正常渲染（forky 桌面会话与 trixie 均如此） |
 | 3 | 触摸 | 【已验证】 | 用户确认"开机就能点"；6.3.6 无锁屏 overlay |
 | 4 | Wi-Fi | 【已验证】 | `wlp1s0` 连 <YOUR_TABLET_HOTSPOT> 热点，SSH 可达 |
-| 5 | 蓝牙 | 【已验证】（用户，2026-12-14） | 用户实测"蓝牙正常"（trixie 上） |
+| 5 | 蓝牙 | 【已验证】（用户，2026-12-14；2026-12-16 在 r7 复验） | 用户实测"蓝牙正常"（trixie 上）。**r6 回归**：libqmi 1.38 单独升级让 apt 卸掉 `qcom-phone-utils`（bootmac/udev）→ hci0 `DOWN RAW 00:00:00:00:5A:AD`、bluetoothctl 无控制器。修：libqmi 三包一次事务安装 + 确保 qcom-phone-utils 在（stage 30/62 断言）。**r7 真机**：hci0 `02:00:AA:BB:CC:DD` `UP RUNNING`、btmgmt 1 controller、bluetoothctl 列出、扫描能发现设备 |
 | 6 | 音频 | 【部分验证】 | 通话外音频：sink「内置音频 Speaker playback」+ source「Stereo Microphones」在；`pw-play` 成功（forky 桌面会话有人耳确认，trixie 未单独确认） |
 | 7 | 传感器/自动旋转 | 【已验证】 | 发现 4 个传感器：proximity(stk2232)、ambient_light(tcs3701)、accel(lsm6dsm)、rotv；`AccelerometerOrientation="normal"`；**用户确认屏幕会跟着旋转**。前提：载入 iio-sensor-proxy 3.9 + libssc（见 §三） |
 | 8 | 指纹（含解锁） | 【已验证】（2026-12-14） | 录入 `enroll-completed`、`fprintd-verify` `verify-match`、**锁屏指纹解锁成功**（用户确认）。修复链：D-Bus 策略 + polkit 动作 + 状态目录 → `goodix-fp-overlay` 编译安装 → kscreenlocker 降层 Top → 锁屏 QML 任意成功即解锁 → 去掉 `kde-fingerprint` 里阻塞的 `auth pam_kwallet5`。见 `docs/FINGERPRINT.md` |
