@@ -393,3 +393,35 @@ publish it as-is.
 
 The r5 build has been booted on the hardware (see above); the P3/P4 items above
 are the only acceptance work left.
+
+## r8 build (2026-12-17)
+
+Full pipeline (stages 10 … 62, including 42 flatpak, 43 waydroid, 45 camera) ran
+on the device into `/srv/build/root`. Outcome: `62-verify.sh` problems: 0,
+**1818 packages**. Snapshot on D:
+`Plasma-Trixie-2026-12-17-r8\plasma-trixie-20261217-r8.tar.zst`
+(3,161,355,397 B, sha256 `d4119644797bfd2e6dceb6e7b945b106337c62ac93ed1a940fb669ac8e301136`).
+`/new-root` is still r7 — the r8 tree has not been swapped in (the switchroot image
+mounts `sda23:/new-root`; swapping needs the Phosh boot).
+
+Issues fixed during this build:
+
+- **security.debian.org** was 4–14 KB/s from the phone (USTC 3.5 MB/s). Stage 15 now
+  uses the mirror's `debian-security` (USTC; 0.57 MB/s) and only falls back to
+  security.debian.org for `deb.debian.org`.
+- **flatpak AppStream** fetch stalled (staging 3.4 M, 0 KB/s). The live system's
+  `/var/lib/flatpak/appstream` (103 M) was copied into the build root; stage 42 then
+  passed.
+- **waydroid**: images came from the local zips (`/var/tmp` → system/vendor 20260927)
+  in `/var/lib/waydroid/images`. `waydroid init` raced the preinstalled-images
+  symlink (`/usr/share/waydroid-extra/images`) and started an OTA download; it was
+  killed and the stage's image/cfg check passed.
+- **world-writable directories from the Windows tar**: `/usr/local` was 775 and 22
+  dirs (usr/bin, usr/lib, usr/share, etc/pam.d, etc/systemd, …) were 777. `/usr/bin`
+  and `/usr/local` are PATH entries → `adduser` failed with
+  `Insecure directory in $ENV{PATH}` → flatpak, greetd and
+  plasma-discover-backend-flatpak stayed half-configured → stage 62 failed on
+  flatpak. Fix: stage 30 chmods every world-writable dir under usr/ and etc/ (and
+  var/, except var/tmp) to 755; stage 61 runs `dpkg --configure -a` before enabling
+  units. After the chmod on the existing build root, all three packages configured
+  and stage 62 passed.
