@@ -45,10 +45,23 @@ pmaports 0088）。我们的内核没有这组补丁。要根治需移植内核�
 
 **当前状态**：81voltd 已停 → 移动数据可用，VoLTE/IMS 不可用。
 
-**方案**：做 ModemManager 的 QMAP 多路复用修复（Nura 用 ModemManager 补丁让 IMS +
-数据共存；之前排查过 trixie 的 MM 1.24.2 上 QMAP 复用没生效——每条 bearer 拿到不同
-mux id 但第二条 Start Network 被拒）。修好之前二选一：
-`systemctl start 81voltd`（VoLTE，但抢通道）或停掉（数据可用，无 VoLTE）。
+**2026-12-17 晚排查更新（MM 侧没事可做）**：
+- 已装的 MM 1.24.2（mhi-net 构建）**已含** Nura 的 0004（mhi_net 默认 QMAP 复用）、
+  0005（Simple.Disconnect 只断自己连的 bearer）、0006（不请求 WDS event reports）——
+  二进制字符串核对：`mm-simple-connected`、`all bearers of the simple interface`、
+  `Multiplexing required but not supported` 都在。
+- 复用确实在生效：CTNET bearer `multiplexed: yes`、`interface: qmapmux0.0`（mux id 1）；
+  之前也见过 IMS bearer 占 `qmapmux0.1`（mux id 2）。
+- IMS 留不住的真正原因是**RAT 切换**：`[bearer39/42] verbose call end reason (3,1014):
+  [cm] ue-rat-change`（modem `access tech: lte, 5gnr`），随后 `packet service state
+  detached -> attached`、81voltd `Bearer removed remotely` 并重试——不是 MM 把 IMS 断掉。
+- 想强制 4G-only 验证：`mmcli -m 0 --set-allowed-modes=4g --set-preferred-mode=4g` 被拒
+  （modem 的 supported Modes 里没有 `4g` 单模这个组合），MM 侧没法强制。
+- 结论：MM/QMAP 补丁无需再加；IMS 不稳是当前网络/位置的 5G RAT 切换。要么接受 81voltd
+  自动重试（RAT 稳定时能起来），要么另找途径把 modem 锁在 4G。
+- 另：19:35 logind 发起一次 suspend，MM 在 `about to suspend` 时把 QRTR modem 移除了，
+  s2idle 却立刻 entry+exit（没真睡），modem 没再回来 → `No modems were found`，
+  需重启（与问题 1 相关）。
 
 ## 3. ~~开机后锁屏指纹光圈不显示（用 PIN 解锁一次后才出现）~~ ✅ 2026-12-17 晚已解决
 
