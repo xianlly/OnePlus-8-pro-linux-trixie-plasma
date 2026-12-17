@@ -6,6 +6,13 @@ set -eu
 
 need_root
 
+say "finish package configuration left by the chroot installs"
+# flatpak's postinst runs adduser, which failed in the chroot when /usr/local
+# was world-writable (fixed in stage 30); greetd / plasma-discover-backend-flatpak
+# were reported half-configured/unpacked in r8. Configure them here, after all
+# package installs have finished.
+chroot_run "$ROOT" dpkg --configure -a 2>&1 | tail -3 || true
+
 say "enable"
 for unit in greetd.service bluetooth.service 81voltd.service \
             hexagonrpcd-sdsp.service iio-sensor-proxy.service \

@@ -244,6 +244,13 @@ for rel in usr/local/bin usr/local/sbin usr/libexec/tqftpserv; do
     find "$ROOT/$rel" -type d -exec chmod 755 {} +
     find "$ROOT/$rel" -type f -exec chmod 755 {} +
 done
+# usr/local itself (and lib/share/...) came from Windows tar as 0777; a
+# world-writable directory in PATH makes adduser refuse with "Insecure
+# directory in $ENV{PATH}", which broke flatpak's postinst (adduser _flatpak)
+# and left flatpak / plasma-discover-backend-flatpak half-configured in r8.
+if [ -d "$ROOT/usr/local" ]; then
+    find "$ROOT/usr/local" -type d -exec chmod 755 {} +
+fi
 if [ -d "$ROOT/etc/kernel/postinst.d" ]; then
     find "$ROOT/etc/kernel/postinst.d" "$ROOT/etc/kernel/postrm.d" -type f -exec chmod 755 {} + 2>/dev/null || true
 fi
