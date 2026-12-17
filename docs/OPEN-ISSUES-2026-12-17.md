@@ -135,12 +135,37 @@ keyfile 里密码正常（`gsm.password-flags: 0 (none)`，密码在 keyfile 中
 
 ## 2026-12-18 待办（继续）
 
-1. **IMS/VoLTE**：确认 81voltd 建 bearer 的 API（Simple.Connect 还是 CreateBearer + Bearer.Connect）；
-   若它走 Simple.Connect，改成 CreateBearer+Connect（或给 MM 打补丁，让 Simple.Connect 不打断
-   不属于自己的 bearer）。另外可先试：CTNET 不连时 IMS bearer 在 → 打 10000 验证 VoLTE 通话。
+1. **IMS/VoLTE**：根因已找到 —— **spacebar-daemon 调 `Modem.DeleteBearer` 删 CTNET bearer**
+   （dbus-monitor 抓到 sender `:1.103` = spacebar-daemon；kill 它后 CTNET 与 IMS bearer
+   可同时 connected）。下一步：查 spacebar 的 deleteBearer 调用点（MMS / `isMmsPortImmutable`），
+   关掉 MMS 的 bearer 管理或给 spacebar 打补丁，然后测 VoLTE 通话。
 2. **① suspend/resume 丢 modem（-22）**：移植 Nura 内核补丁（modem over system sleep，
    kernel 0171–0173）；同时看“充电时 suspend 被拒却丢 modem”的问题（MM 在 about to
    suspend 已移除 modem）。
-3. **push**：本地 ahead 7，等 github 网络恢复后推上去。
+3. **push**：本地 ahead 8，等 github 网络恢复后推上去。
 4. **r8 快照**：是在修时区（Asia/Shanghai）之前打的；下次重建会带上（或之后重打一次）。
 5. 可选：清理 `/new-root-forky`（7.8G）与 Phosh 树；r7 树已删（sda23 现在 31G 用 / 178G 可用）。
+
+## 2026-12-17 深夜 · IMS/VoLTE 根因：spacebar-daemon 删 bearer
+
+在 r8 上开 ModemManager `--log-level=DEBUG` + `dbus-monitor` 复现：
+
+| 时间 | 事件 |
+|---|---|
+| NM `Simple.Connect`（CTNET） | `:1.11` = NetworkManager → 建 `Bearer/2` |
+| 81voltd `CreateBearer` + `Bearer.Connect` | `:1.9` = 81voltd → 建 `Bearer/3`（IMS，`qmapmux0.0`） |
+| **spacebar-daemon `DeleteBearer` ×2** | `:1.103` = `/usr/lib/aarch64-linux-gnu/libexec/spacebar-daemon`（PID 1904）|
+| 结果 | MM `connected -> disconnecting`，`Bearer/2` 被删、connection #1 finished；NM `activated -> failed (modem-no-carrier)`；81voltd `Bearer removed remotely` |
+
+- 81voltd 只用 `mm_modem_create_bearer` + `mm_bearer_connect`（**CreateBearer**，不是 Simple），
+  它自己没有 DeleteBind。
+- 0005 补丁（`all bearers of the simple interface`）工作正常，只断 simple bearer。
+- **kill spacebar-daemon 后复测**：`nmcli con up CTNET` → CTNET（`Bearer/4`，`qmapmux0.1`）
+  与 IMS（`Bearer/3`，`qmapmux0.0`）**同时 connected**，NM `CTNET:qrtr3:activated`，
+  MM connected；spacebar-daemon 未重生（autostart 只在登录时启动）。
+- spacebar-daemon 二进制含 `ModemManager::Modem::deleteBearer` / `listBearers` /
+  `findBearer` / `isMmsPortImmutable` → 它的 **MMS bearer 管理**在删除 bearer。
+  包：`spacebar 1:6.3.4-1`；autostart：`/etc/xdg/autostart/org.kde.spacebar.daemon.desktop`。
+- 结论：IMS/VoLTE 的阻碍不是 5G、不是 MM/81voltd 互斥，而是 **spacebar-daemon 的
+  MMS bearer 删除**。下一步：查它的 deleteBearer 调用点 / 关 MMS 或打补丁。
+- 现场：spacebar-daemon 已被 kill（当前 CTNET + IMS 都在）；MM debug drop-in 已移除。
