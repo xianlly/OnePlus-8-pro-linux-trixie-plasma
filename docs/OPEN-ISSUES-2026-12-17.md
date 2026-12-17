@@ -132,3 +132,15 @@ keyfile 里密码正常（`gsm.password-flags: 0 (none)`，密码在 keyfile 中
   `by-partlabel` 兜底。提交 `5e59d35`；重启验证：`mount_fail=0`、RRQ 命中 11、
   `DeviceNotReady=0`、modem connected。
 - **CTNET `autoconnect` 改回 `false`**（之前被改成了 `yes`，失败后 NM 连环重试放大抖动）。
+
+## 2026-12-18 待办（继续）
+
+1. **IMS/VoLTE**：确认 81voltd 建 bearer 的 API（Simple.Connect 还是 CreateBearer + Bearer.Connect）；
+   若它走 Simple.Connect，改成 CreateBearer+Connect（或给 MM 打补丁，让 Simple.Connect 不打断
+   不属于自己的 bearer）。另外可先试：CTNET 不连时 IMS bearer 在 → 打 10000 验证 VoLTE 通话。
+2. **① suspend/resume 丢 modem（-22）**：移植 Nura 内核补丁（modem over system sleep，
+   kernel 0171–0173）；同时看“充电时 suspend 被拒却丢 modem”的问题（MM 在 about to
+   suspend 已移除 modem）。
+3. **push**：本地 ahead 7，等 github 网络恢复后推上去。
+4. **r8 快照**：是在修时区（Asia/Shanghai）之前打的；下次重建会带上（或之后重打一次）。
+5. 可选：清理 `/new-root-forky`（7.8G）与 Phosh 树；r7 树已删（sda23 现在 31G 用 / 178G 可用）。

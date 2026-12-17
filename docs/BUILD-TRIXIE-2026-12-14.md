@@ -1,4 +1,4 @@
-# Clean Plasma rootfs rebuild (2026-12-14)
+﻿# Clean Plasma rootfs rebuild (2026-12-14)
 
 Second clean rebuild, this time on **trixie 13.8** (the product baseline) with
 every fix from the 2026-12-14 session folded into `build/`. Built natively on the
@@ -404,7 +404,7 @@ on the device into `/srv/build/root`. Outcome: `62-verify.sh` problems: 0,
 **r8 was swapped into `/new-root` and booted 2026-12-17 23:10** (1818 packages,
 kscreenlocker md5 `e3ba6587…`, greeter Top, flatpak USTC + 103 M appstream,
 waydroid container active, geoclue 2.7.2, modem connected with `2g,4g`/preferred
-4g). The old r7 tree is at `/new-root-r7`; rollback = rename it back.
+4g). The old r7 tree at `/new-root-r7` was deleted 2026-12-17 23:30 (r7 snapshot on D: is the rollback); sda23 now 31G used / 178G free.
 
 Issues fixed during this build:
 
