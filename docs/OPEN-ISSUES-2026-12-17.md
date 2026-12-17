@@ -61,7 +61,15 @@ pmaports 0088）。我们的内核没有这组补丁。要根治需移植内核�
   qmicli 的 `--nas-set-system-selection-preference=lte,automatic` 也验证过同样效果。
 - 信号证据（20:07，LTE-only 前）：`serving system` 只有 lte（NR 未挂上）、NR5G
   RSRP/SNR = n/a；LTE RSRP -86 dBm、RSRQ -15 dB、**SNR -5.4 dB**（干扰重）、
-  RSSI -49 dBm。→ 5G NSA 的 NR 辅载波本身在这个位置就不稳（反复加/删）。
+  RSSI -49 dBm。
+- **5G 抓拍（20:28，临时放开 5G：allowed 2g,3g,4g,5g preferred 5g）**：modem 进
+  `access tech: 5gnr`（纯 NR，SA），24 次采样 RSRP -77~-80 dBm、SNR 21.5 dB、
+  `ue-rat-change` **0**（5 分钟）→ **5G 信号本身很好、SA 很稳**。
+- **但开机默认（同样 modes，20:38 重启）不稳**：`access tech lte, 5gnr`（NSA），
+  serving system 大多数采样是 lte、偶尔 `5gnr`（20:43、20:45）；4 分钟内
+  ue-rat-change 2→4；5G RSRP -81~-82 dBm、SNR 5~8 dB，LTE SNR 0.4~8 dB。
+  → 不是信号问题，是**开机默认走 NSA**（网络反复加删 NR 辅载波 / NSA↔SA 切换）。
+  按用户决定**维持 LTE-only**（服务重新 enable，20:41 生效）。
 - **MM 不持久化 mode**：重启后回到 `allowed: 2g,3g,4g,5g; preferred: 5g`（20:18 实测）。
   因此加了 **`modem-lte-only.service`**（脚本 `files/usr/local/bin/modem-lte-only`，
   开机等 modem 进入 enabled 后设置 `2g|4g` preferred `4g`，stage 61 enable）。
