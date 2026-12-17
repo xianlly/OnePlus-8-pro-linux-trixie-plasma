@@ -2,7 +2,7 @@
 # Run as root. Minimal TFTP-over-QRTR server for the SDX55 remote file system
 # (what tftp_server does on Android). Read-only files come from the modem
 # partition of the active slot and /lib/firmware, /readwrite is kept in /var/lib/sdx55-rfs.
-import os, socket, struct, subprocess, sys, threading, time
+import glob, os, socket, struct, subprocess, sys, threading, time
 
 AF_QIPCRTR = 42
 SERVICE = 4096
@@ -43,8 +43,43 @@ def log(msg):
 
 os.makedirs(MNT, exist_ok=True)
 os.makedirs(RW, exist_ok=True)
-if not os.path.ismount(MNT):
-    subprocess.call(['mount', '-o', 'ro', '/dev/disk/by-partlabel/modem_' + SLOT, MNT])
+
+
+def modem_blockdev():
+    """The modem partition of this slot.
+
+    /dev/disk/by-partlabel is created by udev and can still be missing when this
+    service starts: on 2026-12-17 half of the boots logged
+        mount: /run/sdx55-modem_a: fsconfig() failed:
+               /dev/disk/by-partlabel/modem_a: Can't lookup blockdev
+    and the modem then stayed in QMI DeviceNotReady for the whole boot.  The
+    kernel's PARTNAME in sysfs is there immediately (sdx55-firmware uses it for
+    the same reason), with the by-partlabel link only as a fallback.
+    """
+    for uev in glob.glob('/sys/class/block/*/uevent'):
+        try:
+            txt = open(uev).read()
+        except OSError:
+            continue
+        if 'PARTNAME=modem_%s\n' % SLOT in txt:
+            for line in txt.splitlines():
+                if line.startswith('DEVNAME='):
+                    return '/dev/' + line[8:]
+    return '/dev/disk/by-partlabel/modem_' + SLOT
+
+
+def mount_modem():
+    if os.path.ismount(MNT):
+        return
+    dev = modem_blockdev()
+    for _ in range(150):  # up to ~30 s while udev finishes
+        if os.path.exists(dev) and subprocess.call(['mount', '-o', 'ro', dev, MNT]) == 0:
+            return
+        time.sleep(0.2)
+    log('could not mount the modem partition %s' % dev)
+
+
+mount_modem()
 
 RO_PREFIXES = ('/readonly/firmware/image/', '/readonly/vendor/firmware_mnt/image/',
                '/readonly/vendor/firmware/', '/readonly/firmware/')

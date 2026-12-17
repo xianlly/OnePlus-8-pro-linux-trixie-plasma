@@ -225,3 +225,29 @@ VoLTE 卡点：
 - 看 `81voltd` 的 bearer 参数，必要时打小补丁（明确 `ip-type=ipv6` / profile id 2）；
 - 查为什么 QMAP 复用没生效（MM 1.25.95 的 multiplex 逻辑 / patch 0004 是否在 1.25.95 上生效）；
 - 装 `q6voiced`，验证 `sdx55-callaudio` 链路。
+
+---
+
+## 2026-12-17 — 开机时 modem 起不来的随机故障（已修）
+
+分析最近 7 次开机日志（2026-12-16 21:29 → 12-17 08:13）：4 次 modem 卡在
+\DeviceNotReady\，3 次正常。
+
+**规律**：成败完全由 \modem_a\ 分区有没有挂载成功决定：
+
+- 成功（3 次）：\RRQ ... -> /run/sdx55-modem_a/image/...\ 命中 11 次，modem 走完
+  \disabled -> enabling -> searching -> registered -> connected\;
+- 失败（4 次）：\mount: /run/sdx55-modem_a: fsconfig() failed:
+  /dev/disk/by-partlabel/modem_a: Can't lookup blockdev\，rfsd 只有
+  \RRQ ... -> not found\（19 次），ModemManager 每次 enable 都报
+  \QMI protocol error (52): DeviceNotReady\（3–19 次），整次开机 modem 一直 disabled。
+
+**根因**：\/usr/local/bin/sdx55-rfsd\（oneplus-instantnoodlep-support）启动时执行
+\mount /dev/disk/by-partlabel/modem_<slot> /run/sdx55-modem_<slot>\，只试一次。
+该服务在 sysinit/basic 阶段就启动，而 \/dev/disk/by-partlabel/modem_a\ 由 udev 后建，
+约一半概率此时还不存在（日志里 udev-trigger 09:59 完成、rfsd 10:00 就挂载失败）。
+
+**修法**（\iles/usr/local/bin/sdx55-rfsd\，2026-12-17）：改用 sysfs \PARTNAME\
+（\/sys/class/block/*/uevent\）直接找 \modem_<slot>\ → \/dev/sde4\，不依赖 udev
+符号链接（\sdx55-firmware\ 早就这么做）；并加 150×0.2 s 重试，\y-partlabel\ 仅作兜底。
+已在设备上验证新查找能拿到 \/dev/sde4\ 并 ro 挂载成功。真机重启验证见后续记录。
