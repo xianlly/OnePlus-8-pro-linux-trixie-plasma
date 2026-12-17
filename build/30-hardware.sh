@@ -251,6 +251,14 @@ done
 if [ -d "$ROOT/usr/local" ]; then
     find "$ROOT/usr/local" -type d -exec chmod 755 {} +
 fi
+# The same Windows tar also made pre-existing directories 0777: usr/bin,
+# usr/lib, usr/share, etc/pam.d, etc/systemd, ... (22 dirs in r8). /usr/bin is a
+# PATH entry, so adduser refused; a world-writable /etc is unsafe anyway.
+for t in usr etc; do
+    find "$ROOT/$t" -type d -perm -0002 -exec chmod 755 {} + 2>/dev/null || true
+done
+find "$ROOT/var" -type d -perm -0002 ! -path "$ROOT/var/tmp" ! -path "$ROOT/var/tmp/*" \
+     -exec chmod 755 {} + 2>/dev/null || true
 if [ -d "$ROOT/etc/kernel/postinst.d" ]; then
     find "$ROOT/etc/kernel/postinst.d" "$ROOT/etc/kernel/postrm.d" -type f -exec chmod 755 {} + 2>/dev/null || true
 fi
