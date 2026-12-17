@@ -70,6 +70,13 @@ LANGUAGE=zh_CN:zh
 EOF
 cat "$ROOT/etc/locale.gen" "$ROOT/etc/locale.conf"
 
+say "timezone: Asia/Shanghai (CST)"
+# r8 was built without this and came up in Etc/UTC (the r7 tree had CST set by
+# hand). The phone is in China; set it in the image.
+ln -sf /usr/share/zoneinfo/Asia/Shanghai "$ROOT/etc/localtime"
+echo Asia/Shanghai > "$ROOT/etc/timezone"
+ls -l "$ROOT/etc/localtime"
+
 say "fstab uses the filesystem UUID that the boot image already points at"
 # The new tree is swapped in on the SAME filesystem, so the UUID does not change.
 UUID=$(findmnt -no UUID / 2>/dev/null || true)
