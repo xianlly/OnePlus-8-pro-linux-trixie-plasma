@@ -24,11 +24,19 @@ deb ${MIRROR} ${SUITE}-updates main contrib non-free-firmware
 deb ${MIRROR} ${SUITE}-backports main contrib non-free-firmware
 EOF
 # Stable suites have their own security archive; testing is covered by the main
-# suite until it becomes stable.
+# suite until it becomes stable. The Debian mirror (USTC here) also mirrors
+# debian-security, which is much faster from the phone than security.debian.org
+# (measured 2026-12-17: ~0.57 MB/s vs ~0.09 MB/s, and the r8 build spent 30+ min
+# on security updates at the slow one). deb.debian.org has no /debian-security.
 case "$SUITE" in
     trixie|bookworm|bullseye)
-        echo "deb http://security.debian.org/debian-security ${SUITE}-security main contrib non-free-firmware" \
-            >> "$ROOT/etc/apt/sources.list" ;;
+        if [ "$MIRROR_HOST" = "deb.debian.org" ]; then
+            echo "deb http://security.debian.org/debian-security ${SUITE}-security main contrib non-free-firmware" \
+                >> "$ROOT/etc/apt/sources.list"
+        else
+            echo "deb http://${MIRROR_HOST}/debian-security ${SUITE}-security main contrib non-free-firmware" \
+                >> "$ROOT/etc/apt/sources.list"
+        fi ;;
     *)
         echo "# security: testing is covered by the main suite until ${SUITE} gets its own" \
             >> "$ROOT/etc/apt/sources.list" ;;

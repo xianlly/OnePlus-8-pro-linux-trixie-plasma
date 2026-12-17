@@ -247,6 +247,14 @@ else
     echo "  BAD      input method: need maliit-keyboard with zh layouts and no fcitx5"; bad=$((bad+1))
 fi
 
+echo
+echo "=== geoclue (system location service) ==="
+if chroot "$ROOT" dpkg-query -W -f='${Status}' geoclue-2.0 2>/dev/null | grep -q 'install ok installed'; then
+    echo "  ok       geoclue-2.0 installed"
+else
+    echo "  BAD      geoclue-2.0 missing (no system location service)"; bad=$((bad+1))
+fi
+
 echo "  problems: $bad"
 [ "$bad" -eq 0 ] || die "closure is not satisfied — do not ship or boot this rootfs"
 say "closure clean"

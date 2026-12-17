@@ -30,7 +30,7 @@ chroot_run "$ROOT" apt-get install -y \
     modemmanager network-manager bluetooth bluez \
     pipewire pipewire-pulse wireplumber \
     iio-sensor-proxy alsa-ucm-conf alsa-utils \
-    qcom-phone-utils \
+    qcom-phone-utils geoclue-2.0 \
     systemd-timesyncd 2>&1 | tail -5
 
 # qcom-phone-utils ships q6voiced (the QDSP6 voice-call audio daemon used by the
