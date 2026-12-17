@@ -401,8 +401,10 @@ on the device into `/srv/build/root`. Outcome: `62-verify.sh` problems: 0,
 **1818 packages**. Snapshot on D:
 `Plasma-Trixie-2026-12-17-r8\plasma-trixie-20261217-r8.tar.zst`
 (3,161,355,397 B, sha256 `d4119644797bfd2e6dceb6e7b945b106337c62ac93ed1a940fb669ac8e301136`).
-`/new-root` is still r7 — the r8 tree has not been swapped in (the switchroot image
-mounts `sda23:/new-root`; swapping needs the Phosh boot).
+**r8 was swapped into `/new-root` and booted 2026-12-17 23:10** (1818 packages,
+kscreenlocker md5 `e3ba6587…`, greeter Top, flatpak USTC + 103 M appstream,
+waydroid container active, geoclue 2.7.2, modem connected with `2g,4g`/preferred
+4g). The old r7 tree is at `/new-root-r7`; rollback = rename it back.
 
 Issues fixed during this build:
 
