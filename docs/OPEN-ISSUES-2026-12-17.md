@@ -80,6 +80,19 @@ pmaports 0088）。我们的内核没有这组补丁。要根治需移植内核�
   移除了，s2idle 却立即 entry+exit（19:51 那次是 `battery is charging, not suspending`
   → suspend 被拒），modem 没再回来（`mhi-pci-generic ... failed to resume device: -5`）
   → `No modems were found`，需重启（与问题 1 相关）。
+- **2026-12-17 晚 r8 实测**：LTE-only、CTNET 未连时 **IMS bearer 能建立** ——
+  `Bearer/0` multiplexed `qmapmux0.0` apn IMS（connected 662 s）+ `Bearer/1`
+  `default-attach` IMS；81voltd 无报错，`ue-rat-change` 0。
+  执行 `nmcli con up CTNET` → NM 的 Simple.Connect 把既有 simple IMS bearer 拆掉
+  （MM `connected -> disconnecting`、81voltd `Bearer removed remotely`），CTNET 起来
+  （`qmapmux0.1` 10.3.143.108/29）；约 16 s 后新的 IMS bearer `Bearer/3`
+  （`qmapmux0.0`、profile id 2、IPv6-only）被创建 → MM `connected -> disconnecting`
+  → CTNET 失败（`modem-no-carrier`、`pdn-ipv4-call-disallowed`），随后 IMS 拿到 IPv6。
+  → **冲突仍在**：NM 的 Simple.Connect 与 81voltd 的 IMS bearer 创建互相打断
+  （MM 的 Simple.Connect 会替换/断开 simple bearer），0005 补丁只保护了
+  Simple.Disconnect。下一步：确认 81voltd 建 bearer 走的 API（Simple.Connect 还是
+  CreateBearer+Bearer.Connect）以及 MM 的 simple-connect 语义；必要时让 81voltd 改用
+  CreateBearer+Connect。
 
 ## 3. ~~开机后锁屏指纹光圈不显示（用 PIN 解锁一次后才出现）~~ ✅ 2026-12-17 晚已解决
 
