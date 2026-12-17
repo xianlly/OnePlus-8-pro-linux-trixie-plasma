@@ -1,0 +1,13 @@
+[Unit]
+Description=Keep the SDX55 modem on LTE (no 5G) — 5G NSA flapped the RAT
+After=ModemManager.service sdx55-sim.service
+Wants=ModemManager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/modem-lte-only
+TimeoutStartSec=240
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,21 @@
+#!/bin/sh
+# Keep the SDX55 modem off 5G. On this phone 5G is NSA (LTE anchor + 5G NR
+# secondary); the NR leg was added and dropped every couple of minutes, each
+# change ends the bearer with QMI 'cm error: ue-rat-change' and takes the IMS
+# bearer down with it (2026-12-17). Locking the modem to 2G/4G (4G preferred)
+# makes the RAT stable; the network still has good LTE (-86 dBm RSRP), only
+# SNR is poor.
+#
+# ModemManager does not keep the mode across a modem reset: after a reboot the
+# modem is back on 2g,3g,4g,5g / preferred 5g (seen 2026-12-17 20:18). Run this
+# at boot once the modem is enabled; mmcli takes the values as '2g|4g'.
+set -u
+MM=mmcli
+for _ in $(seq 1 90); do
+    state=$($MM -m 0 2>/dev/null | sed -n 's/.*state: //p' | head -1)
+    case "$state" in
+        *enabled*|*registered*|*searching*|*connecting*|*connected*) break ;;
+    esac
+    sleep 2
+done
+$MM -m 0 --set-allowed-modes='2g|4g' --set-preferred-mode=4g

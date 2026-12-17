@@ -55,13 +55,23 @@ pmaports 0088）。我们的内核没有这组补丁。要根治需移植内核�
 - IMS 留不住的真正原因是**RAT 切换**：`[bearer39/42] verbose call end reason (3,1014):
   [cm] ue-rat-change`（modem `access tech: lte, 5gnr`），随后 `packet service state
   detached -> attached`、81voltd `Bearer removed remotely` 并重试——不是 MM 把 IMS 断掉。
-- 想强制 4G-only 验证：`mmcli -m 0 --set-allowed-modes=4g --set-preferred-mode=4g` 被拒
-  （modem 的 supported Modes 里没有 `4g` 单模这个组合），MM 侧没法强制。
-- 结论：MM/QMAP 补丁无需再加；IMS 不稳是当前网络/位置的 5G RAT 切换。要么接受 81voltd
-  自动重试（RAT 稳定时能起来），要么另找途径把 modem 锁在 4G。
-- 另：19:35 logind 发起一次 suspend，MM 在 `about to suspend` 时把 QRTR modem 移除了，
-  s2idle 却立刻 entry+exit（没真睡），modem 没再回来 → `No modems were found`，
-  需重启（与问题 1 相关）。
+- `mmcli -m 0 --set-allowed-modes=4g` 被拒（supported Modes 里没有 `4g` 单模），
+  但 `--set-allowed-modes='2g|4g' --set-preferred-mode=4g` 接受 → `access tech: lte`，
+  `ue-rat-change` 停止（2 分钟不增）、81voltd 不再报 `Bearer removed remotely`。
+  qmicli 的 `--nas-set-system-selection-preference=lte,automatic` 也验证过同样效果。
+- 信号证据（20:07，LTE-only 前）：`serving system` 只有 lte（NR 未挂上）、NR5G
+  RSRP/SNR = n/a；LTE RSRP -86 dBm、RSRQ -15 dB、**SNR -5.4 dB**（干扰重）、
+  RSSI -49 dBm。→ 5G NSA 的 NR 辅载波本身在这个位置就不稳（反复加/删）。
+- **MM 不持久化 mode**：重启后回到 `allowed: 2g,3g,4g,5g; preferred: 5g`（20:18 实测）。
+  因此加了 **`modem-lte-only.service`**（脚本 `files/usr/local/bin/modem-lte-only`，
+  开机等 modem 进入 enabled 后设置 `2g|4g` preferred `4g`，stage 61 enable）。
+  用户决定保持 LTE-only（2026-12-17 晚）。
+- 但**即使 LTE-only、重启过 81voltd，IMS bearer 也没建起来**（bearer 只有 ctnet），
+  VoLTE 仍不可用 → 5G 抖动不是 IMS 建不起来的唯一原因，还需另查 IMS 建链。
+- 另：19:35 / 19:51 两次 logind suspend：MM 在 `about to suspend` 时把 QRTR modem
+  移除了，s2idle 却立即 entry+exit（19:51 那次是 `battery is charging, not suspending`
+  → suspend 被拒），modem 没再回来（`mhi-pci-generic ... failed to resume device: -5`）
+  → `No modems were found`，需重启（与问题 1 相关）。
 
 ## 3. ~~开机后锁屏指纹光圈不显示（用 PIN 解锁一次后才出现）~~ ✅ 2026-12-17 晚已解决
 
