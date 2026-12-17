@@ -160,6 +160,16 @@ if [ -z "$bools" ]; then echo "  ok       NM keyfile booleans use true/false"; e
     printf '  BAD      invalid NM keyfile booleans: %s\n' "$bools"; bad=$((bad+1)); fi
 
 echo
+echo "=== fingerprint: lock-screen ring above the greeter ==="
+_greeter="$ROOT/usr/lib/aarch64-linux-gnu/libexec/kscreenlocker_greet"
+if [ -f "$_greeter" ] && [ "$(md5sum "$_greeter" | awk '{print $1}')" = "e3ba6587aef336ef1b200a48dc21b8a9" ]; then
+    echo "  ok       kscreenlocker greeter is the Top-layer build (ring visible above the lock screen)"
+else
+    echo "  BAD      stock kscreenlocker greeter (Overlay) hides the fingerprint ring — install debs/libkscreenlocker6_6.3.5-1_arm64.deb"
+    bad=$((bad+1))
+fi
+
+echo
 echo "=== bluetooth: qcom-phone-utils / bootmac ==="
 if chroot "$ROOT" dpkg -s qcom-phone-utils >/dev/null 2>&1 \
    && [ -x "$ROOT/usr/bin/bootmac" ] \

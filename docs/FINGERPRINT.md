@@ -161,6 +161,21 @@ With those three in place: lock → `finger-needed` → ring → finger → `ver
 → `pam_fprintd` returns success → `onSucceeded` → unlock. Confirmed on the device
 by the user (fingerprint unlock works; PIN still works).
 
+### 2026-12-17 relapse: r7 shipped the stock greeter
+
+The r7 image had the **stock** `kscreenlocker_greet` (md5 `1b8a3e2d…`, greeter on
+the Overlay layer) — the patched build (`e3ba6587…`, Top) from `fe64893` was lost
+in the rebuild because `/srv/build/debs` did not contain the .deb. Symptoms looked
+unpredictable: the ring was hidden whenever the lock screen UI rendered, but
+visible on a black (unrendered) lock screen and on the desktop after unlock.
+`goodix-fp-overlay` itself was fine (`lockscreen overlay: allowed`,
+`finger-needed=1`, `finger-present=1` in its debug log).
+
+Fix: the patched .deb now lives in the repo at
+`debs/libkscreenlocker6_6.3.5-1_arm64.deb`; stage 40 falls back to it when
+`$DEBS` has none and checks the greeter md5, stage 62 asserts it again.
+Installing it on the running r7 restored the ring immediately (user confirmed).
+
 Troubleshooting notes (what the journal showed along the way):
 
 - `fprintd` debug env (`G_MESSAGES_DEBUG=all` in a drop-in) prints

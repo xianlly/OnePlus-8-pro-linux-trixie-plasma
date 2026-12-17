@@ -100,9 +100,18 @@ grep -q 'Unlock on any success' "$ROOT/$_QML" || die "lock-screen QML patch was 
 # kscreenlocker 6.3.5 greeter on the layer-shell Top layer, so the fingerprint
 # ring (Overlay layer) is visible above the lock screen. Stock 6.3.5 uses
 # Overlay and hides it; see patches/README.md for the source patch and build.
-cp -f "$DEBS/libkscreenlocker6_6.3.5-1_arm64.deb" "$ROOT/tmp/" \
-    || die "missing $DEBS/libkscreenlocker6_6.3.5-1_arm64.deb (patched kscreenlocker)"
+#
+# The patched .deb is kept in the repo (debs/) because it was once lost: the
+# r7 image shipped the stock greeter (md5 1b8a3e2d...) and the ring stayed
+# invisible on the lock screen until 2026-12-17. $DEBS wins if it has one.
+_ks="$DEBS/libkscreenlocker6_6.3.5-1_arm64.deb"
+[ -f "$_ks" ] || _ks="$REPO/debs/libkscreenlocker6_6.3.5-1_arm64.deb"
+cp -f "$_ks" "$ROOT/tmp/" \
+    || die "missing libkscreenlocker6_6.3.5-1_arm64.deb (patched kscreenlocker, repo debs/)"
 chroot_run "$ROOT" dpkg -i /tmp/libkscreenlocker6_6.3.5-1_arm64.deb 2>&1 | tail -2
 rm -f "$ROOT/tmp/libkscreenlocker6_6.3.5-1_arm64.deb"
+_greeter="$ROOT/usr/lib/aarch64-linux-gnu/libexec/kscreenlocker_greet"
+[ "$(md5sum "$_greeter" | awk '{print $1}')" = "e3ba6587aef336ef1b200a48dc21b8a9" ] \
+    || die "the kscreenlocker greeter is not the patched build — the fingerprint ring will be hidden"
 
 say "done"

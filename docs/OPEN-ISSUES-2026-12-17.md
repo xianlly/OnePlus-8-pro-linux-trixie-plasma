@@ -50,21 +50,26 @@ pmaports 0088）。我们的内核没有这组补丁。要根治需移植内核�
 mux id 但第二条 Start Network 被拒）。修好之前二选一：
 `systemctl start 81voltd`（VoLTE，但抢通道）或停掉（数据可用，无 VoLTE）。
 
-## 3. 开机后锁屏指纹光圈不显示（用 PIN 解锁一次后才出现）
+## 3. ~~开机后锁屏指纹光圈不显示（用 PIN 解锁一次后才出现）~~ ✅ 2026-12-17 晚已解决
 
-**现象**（用户 2026-12-17 报告）：开机后第一次锁屏界面，指纹解锁看不到光圈
-（goodix-fp-overlay）；用 PIN 解锁后再锁屏，光圈就正常了。
+**现象**（用户 2026-12-17 报告）：开机后锁屏界面指纹解锁看不到光圈
+（goodix-fp-overlay）；用 PIN 解锁后再锁屏，光圈就正常了。晚些时候复现时更乱：
+有时无光圈、解锁后桌面反而看到光圈、锁屏黑屏时只有光圈、偶尔自己解锁（"毫无规律"）。
 
-**初步线索**（boot 12:59）：
-- overlay 于 12:59:30 启动（`app-goodix\x2dfp\x2doverlay@autostart.service` Started）
-- `kscreenlocker_greet` 在 ~13:00:06 才出现（PAM 日志）
-- 即：overlay 比 greeter 先起。解锁一次后 greeter 重启，光圈就出现 →
-  疑似 overlay 与 greeter 的启动顺序 / 重建时的握手问题。
-- overlay 现在进程在（pid 1976），autostart 文件 `/etc/xdg/autostart/goodix-fp-overlay.desktop`。
+**根因**：r7 里装的 `kscreenlocker_greet` 是 **Debian 原版**（md5 `1b8a3e2d…`），
+greeter 在 layer-shell **Overlay** 层，与 `goodix-fp-overlay` 同层且后建，把光圈盖住。
+锁屏 UI 没渲染出来（黑屏）时反而能看到；解锁后没有 greeter 遮挡，桌面能看到。
+`fe64893` 的补丁（greeter 降到 **Top**，md5 `e3ba6587…`）在 r7 构建时丢了：
+`/srv/build/debs` 里没有那份 deb（现在也没有，只有 apt 缓存里的原版 6.3.5-1）。
+overlay 本身一直正常：日志有 `lockscreen overlay: allowed`、`finger-needed=1`、
+`finger-present=1`。
 
-**下一步**：看 `goodix-fp-overlay` 是怎么等 greeter 的（`kde-lockscreen-overlay-v1`），
-是否需要在 greeter 起来之后重启/重连；加 drop-in 的 `Restart=always` / 让 overlay
-等 DBus 信号再建 surface。做完要重启验证。
+**修复**：
+- 设备上装 `debs/libkscreenlocker6_6.3.5-1_arm64.deb` 后，锁屏光圈立刻可见（用户确认）；
+- 仓库：`debs/libkscreenlocker6_6.3.5-1_arm64.deb`（149 KB）+ `40-desktop.sh` 在
+  `$DEBS` 没有时从仓库兜底并校验 md5 + `62-verify.sh` 断言，以后重建不会再丢；
+- 临时加了 `~/.config/environment.d/90-goodix-debug.conf`（`GOODIX_FP_OVERLAY_DEBUG=1`）
+  用于排障，验证完可删。
 
 ## 4. `need-auth → no-secrets`（不是 bug，备忘）
 
