@@ -219,3 +219,10 @@ arrived as `undefined`, `speakerButton.toggledOn` became `undefined`, and
 `!toggledOn` sent `true` on every tap (Speaker stuck on — seen with dbus-monitor:
 all 4 taps sent `setSpeakerMode(true)`). New dialer md5
 `c7555d4c726297f1f7e52b48897a5149`.
+
+Update: `DialerUtils.speakerMode` / `.mute` turned out to read as `undefined`
+from QML as well (`qrc:/call/CallPage.qml:57: Error: Cannot assign [undefined]
+to bool` — the plugin's Q_PROPERTY READ does not work), so the two
+`Connections` handlers are now no-ops and the click handlers alone own
+`toggledOn` (no argument signals → no sync). Dialer md5
+`6bfb661d700702f0598bb970a9b07be7`.

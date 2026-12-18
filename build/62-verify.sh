@@ -239,7 +239,7 @@ _sb_md5=$(md5sum "$ROOT/usr/lib/aarch64-linux-gnu/libexec/spacebar-daemon" 2>/de
 # plasma-dialer 6.3.5's in-call Speaker/Mute buttons never update toggledOn
 # (upstream 979e4eda), so the Speaker button does nothing.
 _pd_md5=$(md5sum "$ROOT/usr/bin/plasma-dialer" 2>/dev/null | awk '{print $1}')
-[ "$_pd_md5" = "c7555d4c726297f1f7e52b48897a5149" ] || {
+[ "$_pd_md5" = "6bfb661d700702f0598bb970a9b07be7" ] || {
     echo "  BAD      plasma-dialer is not the patched build (md5 ${_pd_md5:-missing}) — the in-call Speaker button does nothing"; comm_ok=0; }
 # the daemon's DialerUtils::setSpeakerMode used to emit only when the value
 # changed; the QML toggle starts at false, so a stale true swallowed the click.

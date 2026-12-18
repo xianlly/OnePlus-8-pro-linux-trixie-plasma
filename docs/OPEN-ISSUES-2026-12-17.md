@@ -300,3 +300,13 @@ no usable sink`，实际音频正常）。
   `speakerButton.toggledOn = DialerUtils.speakerMode`、
   `muteButton.toggledOn = DialerUtils.mute`；重编 plasma-dialer（新 md5
   `c7555d4c726297f1f7e52b48897a5149`，stage 40/62 已更新）、已安装、待用户复测。
+
+### 2026-12-18 20:20 · 读属性也不行：`DialerUtils.speakerMode` 在 QML 里是 undefined
+
+- 复测日志：`qrc:/call/CallPage.qml:57: Error: Cannot assign [undefined] to bool`
+  —— `DialerUtils.speakerMode` / `.mute` 的 Q_PROPERTY READ 在插件里也读不到
+  （undefined）；4 次点击仍全发 `setSpeakerMode(true)`。
+- 修复：把 `Connections` 的两个处理器改成空操作（不再碰 `toggledOn`），
+  `toggledOn` 只由 onClicked 自己翻转（`toggledOn = !toggledOn; const speakerMode =
+  toggledOn`）。新 dialer md5 `6bfb661d700702f0598bb970a9b07be7`，stage 40/62 更新、
+  已安装；拨号器被重启后待用户复测。

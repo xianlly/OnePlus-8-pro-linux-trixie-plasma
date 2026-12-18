@@ -141,7 +141,7 @@ cp -f "$_pd" "$ROOT/tmp/" \
     || die "missing plasma-dialer_6.3.5-1_arm64.deb (patched plasma-dialer, repo debs/)"
 chroot_run "$ROOT" dpkg -i /tmp/plasma-dialer_6.3.5-1_arm64.deb 2>&1 | tail -2
 rm -f "$ROOT/tmp/plasma-dialer_6.3.5-1_arm64.deb"
-[ "$(md5sum "$ROOT/usr/bin/plasma-dialer" | awk '{print $1}')" = "c7555d4c726297f1f7e52b48897a5149" ] \
+[ "$(md5sum "$ROOT/usr/bin/plasma-dialer" | awk '{print $1}')" = "6bfb661d700702f0598bb970a9b07be7" ] \
     || die "the plasma-dialer is not the patched build — the in-call speaker button will not work"
 
 say "done"

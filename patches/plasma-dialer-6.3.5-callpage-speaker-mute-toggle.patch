@@ -1,26 +1,29 @@
 --- a/plasma-dialer/src/qml/call/CallPage.qml
 +++ b/plasma-dialer/src/qml/call/CallPage.qml
-@@ -49,12 +49,16 @@
+@@ -49,13 +49,17 @@
      title: i18n("Active call list")
  
      Connections {
 -        function onMuteChanged(muted) {
 -            muteButton.toggledOn = muted;
+-        }
 +        // The QML-visible signals carry no argument (moc limitation in
 +        // DeclarativeDialerUtils), so read the D-Bus property instead — with the
 +        // undefined argument `toggledOn` became undefined and every click sent
 +        // the same value again (Speaker stuck on).
-+        function onMuteChanged() {
-+            muteButton.toggledOn = DialerUtils.mute;
-         }
++        // DialerUtils.speakerMode / .mute read as undefined from QML (the
++        // Q_PROPERTY READ in the plugin does not work) and the signals carry no
++        // argument, so syncing from them set toggledOn to undefined. The click
++        // handlers own toggledOn now; these handlers must not touch it.
++        function onMuteChanged() {}
  
 -        function onSpeakerModeChanged(enabled) {
 -            speakerButton.toggledOn = enabled;
-+        function onSpeakerModeChanged() {
-+            speakerButton.toggledOn = DialerUtils.speakerMode;
-         }
+-        }
++        function onSpeakerModeChanged() {}
  
          target: DialerUtils
+     }
 @@ -161,7 +165,8 @@
                  iconSource: "audio-speakers-symbolic"
                  text: i18n("Speaker")
