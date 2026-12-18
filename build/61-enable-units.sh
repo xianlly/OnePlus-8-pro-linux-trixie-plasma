@@ -18,7 +18,8 @@ for unit in greetd.service bluetooth.service 81voltd.service \
             hexagonrpcd-sdsp.service iio-sensor-proxy.service \
             qsee-supplicant.service NetworkManager.service ModemManager.service \
             ssh.service systemd-timesyncd.service \
-            mobile-shell-restart.timer fprintd.service modem-lte-only.service; do
+            mobile-shell-restart.timer fprintd.service modem-lte-only.service \
+            mobile-data-recover.service; do
     chroot_run "$ROOT" systemctl enable "$unit" 2>&1 | grep -E 'Created symlink|Failed|No such' | sed 's/^/  /' || true
 done
 # oneplus-ota-fetch blocks multi-user.target (see stage 30); make sure a package
@@ -26,7 +27,7 @@ done
 chroot_run "$ROOT" systemctl disable oneplus-ota-fetch.service 2>&1 | grep -E 'Removed|Failed' | sed 's/^/  /' || true
 
 say "verify: unit files present and wanted"
-for unit in greetd bluetooth 81voltd hexagonrpcd-sdsp iio-sensor-proxy qsee-supplicant NetworkManager ModemManager ssh fprintd modem-lte-only; do
+for unit in greetd bluetooth 81voltd hexagonrpcd-sdsp iio-sensor-proxy qsee-supplicant NetworkManager ModemManager ssh fprintd modem-lte-only mobile-data-recover; do
     link=$(ls "$ROOT"/etc/systemd/system/*.wants/${unit}.service 2>/dev/null | head -1)
     file=$(ls "$ROOT"/usr/lib/systemd/system/${unit}.service "$ROOT"/lib/systemd/system/${unit}.service "$ROOT"/etc/systemd/system/${unit}.service 2>/dev/null | head -1)
     printf '  %-22s unit=%-3s wanted=%s\n' "$unit" \

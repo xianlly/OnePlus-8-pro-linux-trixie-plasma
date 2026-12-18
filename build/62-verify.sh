@@ -82,6 +82,7 @@ for u in greetd.service ssh.service hexagonrpcd-sdsp.service iio-sensor-proxy.se
          dsp-firmware.service sdx55-firmware.service ois-gyro.service \
          rtc-keep-clock.service slpi-guard.service ModemManager.service \
          NetworkManager.service bluetooth.service fprintd.service \
+         mobile-data-recover.service \
          qsee-supplicant.service qsee-app-loader@.service; do
     uf=""
     for f in "$ROOT/etc/systemd/system/$u" "$ROOT/usr/lib/systemd/system/$u"; do

@@ -1,0 +1,13 @@
+﻿[Unit]
+Description=Re-activate CTNET after the Plasma mobile-data switch no-secrets race
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/mobile-data-recover
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

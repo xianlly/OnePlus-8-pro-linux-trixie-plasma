@@ -376,3 +376,39 @@ TCP 到 `223.5.5.5:53` 成功；`81voltd`/IMS bearer 同时在线。
 ipv4 未成功）；23:51 停 81voltd 后重连拿到 IPv4+IPv6；23:53 重启后 81voltd 与
 CTNET 同时起来也拿到了 IPv4。说明第 2 条的 IMS/CTNET 竞争**仍偶发**（race），
 只是在 autoconnect 开启后重启这次是好的；还需继续观察。
+### 2026-12-19 00:02 · 移动数据开关“关→开”后连不上：plasma-mobile 的 no-secrets race
+
+**现象**：`autoconnect=true` 后重启能自动连；但点状态栏“移动数据”关掉、再点开，数据起不来
+（`qrtr3: disconnected`，`mmcli` 只有 IMS bearer）。
+
+**根因（已定位到源码）**：plasma-mobile 6.3.x 的
+`components/mmplugin/signalindicator.cpp` `SignalIndicator::setMobileDataEnabled(true)`：
+
+```cpp
+m_nmModem->setAutoconnect(true);
+...
+latestCon->settings()->setAutoconnect(true);
+latestCon->update(latestCon->settings()->toMap());   // 没有 waitForFinished()
+NetworkManager::activateConnection(latestCon->path(), m_nmModem->uni(), "");
+```
+
+`update()` 与 `activateConnection()` 并发。NM 激活开始后才收到连接更新，报
+`modem["qrtr3"]: modem-secrets: The connection was modified since activation`
+→ `need-auth -> failed (reason 'no-secrets')`（即第 4 条的 race，这次是开关触发的）。
+NM 日志里对应 `op="connection-update" args="connection.autoconnect,connection.timestamp"`
+紧跟 `op="connection-activate"`。
+
+**当前规避（已验证）**：`mobile-data-recover.service` +
+`/usr/local/sbin/mobile-data-recover`。每 5 s 检查一次：仅当
+`CTNET.autoconnect=yes`、`qrtr3` 设备 Autoconnect=yes、设备处于 disconnected/failed、
+modem 在 registered/connected/enabled/searching 时，执行 `nmcli con up CTNET`
+（20 s 退避）。开关“关”→ autoconnect=false → 不动作。
+- 实测：`nmcli con down CTNET`（autoconnect 仍 yes）→ 6 s 内恢复 connected、`qmapmux0.1
+  10.5.218.8/28`；`con mod autoconnect false` 后 12 s 不重连；改回 true 后 8 s 内连上。
+- 踩坑：`mmcli` 输出带 ANSI 颜色（`\x1b[32mconnected\x1b[0m`），脚本用子串匹配状态。
+- 仓库已加文件、stage 61 enable、stage 62 ExecStart 闭包检查。
+
+**彻底修复（待做）**：给 plasma-mobile 打补丁，让 `update()` 完成后再
+`activateConnection()`（或固定 `autoconnect` 为真时跳过 update），重建该包；上游
+[DMR 226](https://invent.kde.org/plasma/plasma-mobile/-/merge_requests/226) 起的这段代码
+从 2022 年就是这个写法。

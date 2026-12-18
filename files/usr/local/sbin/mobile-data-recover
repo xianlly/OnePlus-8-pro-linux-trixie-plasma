@@ -1,0 +1,48 @@
+#!/bin/sh
+# mobile-data-recover — re-activate CTNET after the Plasma Mobile
+# "mobile data" switch's no-secrets race.
+#
+# plasma-mobile 6.3.x (components/mmplugin/signalindicator.cpp,
+# setMobileDataEnabled(true)) calls
+#     latestCon->update(<settings map>);            // not awaited
+#     NetworkManager::activateConnection(...);
+# concurrently.  NM starts the activation, then sees the connection change and
+# fails with "modem-secrets: The connection was modified since activation" ->
+# need-auth -> no-secrets.  The switch has already set connection.autoconnect
+# and the modem device's Autoconnect to true, so the user's intent is clear:
+# bring the data connection up.  This daemon does that once the state settles.
+# (It does nothing when the switch turned autoconnect off.)
+set -u
+
+BACKOFF=20
+last=0
+
+while :; do
+    sleep 5
+
+    # only when the profile is meant to be up
+    [ "$(nmcli -g connection.autoconnect con show CTNET 2>/dev/null)" = "yes" ] || continue
+    [ "$(nmcli -g GENERAL.AUTOCONNECT device show qrtr3 2>/dev/null)" = "yes" ] || continue
+
+    # only when NM has given up on the device
+    st=$(nmcli -g GENERAL.STATE device show qrtr3 2>/dev/null)
+    case "$st" in
+        *disconnected*|*failed*|*unavailable*) ;;
+        *) continue ;;
+    esac
+
+    # the modem must be ready
+    # mmcli prints ANSI colours even when piped; match on a substring
+    mst=$(mmcli -m any 2>/dev/null | sed -n 's/.*state: //p' | head -1 | tr -d ' ')
+    case "$mst" in
+        *registered*|*connected*|*enabled*|*searching*) ;;
+        *) continue ;;
+    esac
+
+    now=$(date +%s)
+    [ $((now - last)) -ge "$BACKOFF" ] || continue
+    last=$now
+    logger -t mobile-data-recover "reactivating CTNET (device $st, modem $mst)" 2>/dev/null || true
+    nmcli con up CTNET >/dev/null 2>&1 || true
+    sleep 5
+done
