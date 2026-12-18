@@ -5,6 +5,13 @@
 # voice PCM, see sdx55-callaudio). This serves the same D-Bus interface for
 # the dialer and switches the amplifiers directly: the earpiece is the top
 # speaker alone at a low gain. Runs in the user session (D-Bus activated).
+#
+# Volume keys: Plasma/PipeWire moves the default sink volume (that is what the
+# volume keys do); the voice path is not a PipeWire sink, so nothing follows.
+# While a call is up we poll wpctl and scale the amplifier gain from the sink
+# volume (base gain at the default 0.25).
+import os
+import re
 import subprocess
 from gi.repository import Gio, GLib
 
@@ -20,23 +27,54 @@ NAME = 'org.mobian_project.CallAudio'
 PATH = '/org/mobian_project/CallAudio'
 SPEAKER_GAIN, EARPIECE_GAIN, MIC_GAIN = 182, 100, 120
 state = {'AudioMode': 0, 'SpeakerState': 0, 'MicState': 0}
+_last_vol = [None]
 
 
 def cset(name, val):
     subprocess.run(['amixer', '-q', '-c0', 'cset', "name='%s'" % name, str(val)])
 
 
+def sink_volume():
+    """The PipeWire default sink volume (0..1), which the volume keys move."""
+    env = dict(os.environ)
+    env.setdefault('XDG_RUNTIME_DIR', '/run/user/1000')
+    try:
+        out = subprocess.run(['wpctl', 'get-volume', '@DEFAULT_AUDIO_SINK@'],
+                             capture_output=True, text=True, env=env, timeout=2).stdout
+        m = re.search(r'Volume:\s*([0-9.]+)', out)
+        return float(m.group(1)) if m else None
+    except Exception:
+        return None
+
+
+def gain(base):
+    vol = sink_volume()
+    if vol is None:
+        return base
+    return max(1, min(255, round(base * 4 * vol)))
+
+
 def route():
     earpiece = state['AudioMode'] == 1 and state['SpeakerState'] == 0
     if earpiece:
         cset('Bottom Speaker Switch', 0)
-        cset('Top Speaker Volume', EARPIECE_GAIN)
+        cset('Top Speaker Volume', gain(EARPIECE_GAIN))
     else:
-        cset('Top Speaker Volume', SPEAKER_GAIN)
+        cset('Top Speaker Volume', gain(SPEAKER_GAIN))
         cset('Bottom Speaker Switch', 1)
     # DEC1 is the second microphone of the echo cancelling topology
     for dec in ('VA_DEC0', 'VA_DEC1'):
         cset(dec + ' Volume', 0 if state['MicState'] else MIC_GAIN)
+
+
+def poll_volume():
+    if state['AudioMode'] != 1:
+        return True
+    vol = sink_volume()
+    if vol is not None and vol != _last_vol[0]:
+        _last_vol[0] = vol
+        route()
+    return True
 
 
 def changed(con, key):
@@ -67,4 +105,5 @@ def on_bus(con, name):
 
 
 Gio.bus_own_name(Gio.BusType.SESSION, NAME, Gio.BusNameOwnerFlags.REPLACE, on_bus, None, None)
+GLib.timeout_add(500, poll_volume)
 GLib.MainLoop().run()

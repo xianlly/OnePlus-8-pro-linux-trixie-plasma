@@ -188,3 +188,17 @@ Verified 2026-12-18 (after a reboot, patched daemon autostarted by the user
 session): `nmcli con up CTNET` → CTNET (`qmapmux0.1`) and IMS (`qmapmux0.0`) are
 connected at the same time, NM shows `CTNET:qrtr3:activated`, 81voltd quiet, and
 cellular data works (HTTP 200 with `SO_BINDTODEVICE=qmapmux0.1`).
+
+## plasma-dialer 6.3.5 — the in-call Speaker/Mute buttons do not toggle
+
+`plasma-dialer/src/qml/call/CallPage.qml` never updates the button's `toggledOn`,
+so `const speakerMode = !toggledOn` sends the same value on every tap (trixie's
+6.3.5 lacks upstream commit `979e4eda`). Patch:
+`plasma-dialer-6.3.5-callpage-speaker-mute-toggle.patch` — adds
+`toggledOn = !toggledOn;` and then `const speakerMode = toggledOn;` (same for
+Mute).
+
+Rebuild: `apt-get build-dep plasma-dialer`, `apt-get source plasma-dialer`,
+`patch -p1 < …`, `dpkg-buildpackage -b -uc -us`, `dpkg -i ../plasma-dialer_6.3.5-1_arm64.deb`.
+The patched deb is in `debs/` (md5 of `/usr/bin/plasma-dialer`
+`5d3d691e6b955c0d120187642ba0af49`); stage 40 installs it, stage 62 checks the md5.

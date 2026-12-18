@@ -256,3 +256,17 @@ no usable sink`，实际音频正常）。
   `EnableSpeaker(true)` → Bottom on / Top 182（外放）；`EnableSpeaker(false)` → 回听筒；
   拨打 10000 通话中 mixer 为听筒、`VoiceMixer` on、voice path on/off 正常。
 - **音量键仍不控制通话音量**（hostless PCM 不在 PipeWire 里）——待办。
+
+### 2026-12-18 晚（续）· 外放键 + 音量键
+
+- 用户反馈：默认听筒已生效，但**外放键无效**；顺便加**音量键**。
+- **外放键**：plasma-dialer 6.3.5 的 `CallPage.qml` 未更新 `toggledOn`
+  （`const speakerMode = !toggledOn` 每次发同一个值；trixie 缺上游 commit
+  `979e4eda`）。重新编译 patched plasma-dialer：`debs/plasma-dialer_6.3.5-1_arm64.deb`、
+  `patches/plasma-dialer-6.3.5-callpage-speaker-mute-toggle.patch`，stage 40 安装、
+  stage 62 校 md5（`5d3d691e6b955c0d120187642ba0af49`）。已装到设备并重启拨号器，
+  待用户复测。
+- **音量键**：通话音频是 hostless CS-Voice PCM，不在 PipeWire。`sdx55-callaudiod` 现在
+  在通话时每 0.5 s 跑一次 `wpctl get-volume @DEFAULT_AUDIO_SINK@`，按
+  `base × 4 × volume` 写 `Top Speaker Volume`（0.25→100、0.5→200、0.1→40 已验证）。
+  音量键改的是默认 sink 音量 → 通话增益跟着变。

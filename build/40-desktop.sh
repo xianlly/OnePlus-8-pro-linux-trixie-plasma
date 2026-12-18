@@ -131,4 +131,17 @@ rm -f "$ROOT/tmp/spacebar_6.3.4-1_arm64.deb"
     = "19648c6322dc79e19062147bc8b3b551" ] \
     || die "the spacebar daemon is not the patched build — it will delete the CTNET/IMS bearer"
 
+# plasma-dialer 6.3.5's in-call Speaker/Mute buttons never update toggledOn
+# (upstream 979e4eda), so tapping Speaker does nothing. Patched deb; the call
+# audio itself is handled by sdx55-callaudios (see files/ + the CallAudio
+# D-Bus activation file that points at it instead of the stock callaudiod).
+_pd="$DEBS/plasma-dialer_6.3.5-1_arm64.deb"
+[ -f "$_pd" ] || _pd="$REPO/debs/plasma-dialer_6.3.5-1_arm64.deb"
+cp -f "$_pd" "$ROOT/tmp/" \
+    || die "missing plasma-dialer_6.3.5-1_arm64.deb (patched plasma-dialer, repo debs/)"
+chroot_run "$ROOT" dpkg -i /tmp/plasma-dialer_6.3.5-1_arm64.deb 2>&1 | tail -2
+rm -f "$ROOT/tmp/plasma-dialer_6.3.5-1_arm64.deb"
+[ "$(md5sum "$ROOT/usr/bin/plasma-dialer" | awk '{print $1}')" = "5d3d691e6b955c0d120187642ba0af49" ] \
+    || die "the plasma-dialer is not the patched build — the in-call speaker button will not work"
+
 say "done"
