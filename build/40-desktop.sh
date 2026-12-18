@@ -114,4 +114,21 @@ _greeter="$ROOT/usr/lib/aarch64-linux-gnu/libexec/kscreenlocker_greet"
 [ "$(md5sum "$_greeter" | awk '{print $1}')" = "e3ba6587aef336ef1b200a48dc21b8a9" ] \
     || die "the kscreenlocker greeter is not the patched build — the fingerprint ring will be hidden"
 
+# spacebar 6.3.4's daemon, on every bearerAdded, disconnects and deletes every
+# *other* bearer (lib/telephonySupport/modemcontroller.cpp): 81voltd's IMS bearer
+# and NM's CTNET bearer therefore kill each other, NM fails with
+# 'modem-no-carrier' and 81voltd logs 'Bearer removed remotely'. Upstream master
+# removed the loop; this deb is 6.3.4 rebuilt with it deleted
+# (patches/spacebar-6.3.4-remove-deleteBearer.patch). Verified on the device
+# 2026-12-18: CTNET (qmapmux0.1) and IMS (qmapmux0.0) coexist.
+_sb="$DEBS/spacebar_6.3.4-1_arm64.deb"
+[ -f "$_sb" ] || _sb="$REPO/debs/spacebar_6.3.4-1_arm64.deb"
+cp -f "$_sb" "$ROOT/tmp/" \
+    || die "missing spacebar_6.3.4-1_arm64.deb (patched spacebar, repo debs/)"
+chroot_run "$ROOT" dpkg -i /tmp/spacebar_6.3.4-1_arm64.deb 2>&1 | tail -2
+rm -f "$ROOT/tmp/spacebar_6.3.4-1_arm64.deb"
+[ "$(md5sum "$ROOT/usr/lib/aarch64-linux-gnu/libexec/spacebar-daemon" | awk '{print $1}')" \
+    = "19648c6322dc79e19062147bc8b3b551" ] \
+    || die "the spacebar daemon is not the patched build — it will delete the CTNET/IMS bearer"
+
 say "done"

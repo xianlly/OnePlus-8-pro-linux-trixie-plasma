@@ -135,15 +135,17 @@ keyfile 里密码正常（`gsm.password-flags: 0 (none)`，密码在 keyfile 中
 
 ## 2026-12-18 待办（继续）
 
-1. **IMS/VoLTE**：根因已找到 —— **spacebar-daemon 调 `Modem.DeleteBearer` 删 CTNET bearer**
-   （dbus-monitor 抓到 sender `:1.103` = spacebar-daemon；kill 它后 CTNET 与 IMS bearer
-   可同时 connected）。下一步：查 spacebar 的 deleteBearer 调用点（MMS / `isMmsPortImmutable`），
-   关掉 MMS 的 bearer 管理或给 spacebar 打补丁，然后测 VoLTE 通话。
+1. **IMS/VoLTE**：根因已找到并**已修复** —— spacebar-daemon 每次 `bearerAdded` 会
+   断开/删除所有其它 bearer（6.3.4 的 `modemcontroller.cpp` 循环；master 已删）。
+   补丁 `patches/spacebar-6.3.4-remove-deleteBearer.patch` + 重编的 deb 在 `debs/`，
+   stage 40 安装、62 校 md5；设备上**重启后**验证：daemon 自启，CTNET+IMS 共存，数据通。
+   剩余：**VoLTE 通话实测**（打一通电话）。
 2. **① suspend/resume 丢 modem（-22）**：移植 Nura 内核补丁（modem over system sleep，
    kernel 0171–0173）；同时看“充电时 suspend 被拒却丢 modem”的问题（MM 在 about to
    suspend 已移除 modem）。
-3. **push**：本地 ahead 8，等 github 网络恢复后推上去。
-4. **r8 快照**：是在修时区（Asia/Shanghai）之前打的；下次重建会带上（或之后重打一次）。
+3. **push**：本地 ahead 9+，等 github 网络恢复后推上去。
+4. **r8 快照**：是在修时区（Asia/Shanghai）与 spacebar 修复**之前**打的；下次 r9 重建会带上
+   （或之后重打一次）。
 5. 可选：清理 `/new-root-forky`（7.8G）与 Phosh 树；r7 树已删（sda23 现在 31G 用 / 178G 可用）。
 
 ## 2026-12-17 深夜 · IMS/VoLTE 根因：spacebar-daemon 删 bearer
@@ -169,3 +171,22 @@ keyfile 里密码正常（`gsm.password-flags: 0 (none)`，密码在 keyfile 中
 - 结论：IMS/VoLTE 的阻碍不是 5G、不是 MM/81voltd 互斥，而是 **spacebar-daemon 的
   MMS bearer 删除**。下一步：查它的 deleteBearer 调用点 / 关 MMS 或打补丁。
 - 现场：spacebar-daemon 已被 kill（当前 CTNET + IMS 都在）；MM debug drop-in 已移除。
+
+## 2026-12-18 · 修复与验证
+
+- 源码级确认：spacebar 6.3.4 的 `lib/telephonySupport/modemcontroller.cpp` 在
+  `Modem::bearerAdded` 里对**所有其它 bearer** `disconnect()` + `deleteBearer()`；
+  upstream master 已把这段循环删掉。补丁即删掉该循环（保留 `listBearers()` 供
+  lambda 捕获，与 master 一致）。
+- 在 r8 上重新编译：`apt-get build-dep spacebar` → `apt-get source spacebar` →
+  patch → `dpkg-buildpackage -b -uc -us` → `spacebar_6.3.4-1_arm64.deb`
+  （daemon md5 `19648c6322dc79e19062147bc8b3b551`）。
+- 安装 + 重启 daemon → `nmcli con up CTNET` 成功，**CTNET（`qmapmux0.1`）+ IMS
+  （`qmapmux0.0`）+ default-attach IMS 同时 connected**，NM `CTNET:qrtr3:activated`，
+  cellular 数据通（`SO_BINDTODEVICE=qmapmux0.1` → HTTP 200）。
+- **真实重启后**（2026-12-18 12:43）：打补丁的 daemon 随用户登录自启（PID 1788，
+  md5 19648c63…），`nmcli con up CTNET` 后 CTNET+IMS 仍共存，数据通。
+  → IMS 部分已解决；**VoLTE 通话待实测**。
+- 仓库：`debs/spacebar_6.3.4-1_arm64.deb`、`debs/spacebar-6.3.4-remove-deleteBearer.patch`、
+  `patches/README.md` 新增一节、stage 40 安装、stage 62 校验 daemon md5。
+- 注意：r8 快照（D:）是在时区修复与 spacebar 修复**之前**打的 → 下次 r9 重建会带上。

@@ -231,8 +231,14 @@ done
 [ -x "$ROOT/usr/lib/aarch64-linux-gnu/libexec/kde-telephony-daemon" ] && \
     [ -x "$ROOT/usr/lib/aarch64-linux-gnu/libexec/modem-daemon" ] || {
     echo "  BAD      telephony/modem daemon binaries missing"; comm_ok=0; }
+# spacebar-daemon 6.3.4 deletes every other bearer on each bearerAdded -> it kills
+# the CTNET (or IMS) bearer; the patched build (upstream's loop removed) must win.
+_sb_md5=$(md5sum "$ROOT/usr/lib/aarch64-linux-gnu/libexec/spacebar-daemon" 2>/dev/null | awk '{print $1}')
+[ "$_sb_md5" = "19648c6322dc79e19062147bc8b3b551" ] || {
+    echo "  BAD      spacebar-daemon is not the patched build (md5 ${_sb_md5:-missing}) — it will delete the CTNET/IMS bearer"; comm_ok=0; }
 if [ "$comm_ok" = 1 ]; then
     echo "  ok       plasma-mobile-phone: dialer + spacebar + phonebook + calindori + mmsd-tng + callaudiod"
+    echo "  ok       spacebar-daemon is the patched build (no deleteBearer of other bearers)"
 else
     bad=$((bad+1))
 fi

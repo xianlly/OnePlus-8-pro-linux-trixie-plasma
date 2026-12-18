@@ -145,3 +145,46 @@ never reported. `libpam-fprintd` supplies `pam_fprintd.so`.
 
 The kernel is the pmOS `sm8250` one the port ships; this repository adds no
 kernel changes. The suspend fix is a userspace wakeup-source policy, not a patch.
+
+## spacebar 6.3.4 — the daemon deletes every bearer it does not own — **required for IMS + CTNET coexistence**
+
+spacebar 6.3.4's daemon, `lib/telephonySupport/modemcontroller.cpp`, reacts to
+`Modem::bearerAdded` by disconnecting and deleting every *other* bearer:
+
+```c++
+for (const ModemManager::Bearer::Ptr &item : bearers) {
+    if (item->uni() != bearer) {
+        item->disconnect();
+        m_interface->deleteBearer(item->uni());
+    }
+}
+```
+
+81voltd creates the IMS bearer with `CreateBearer`; the moment it appears,
+spacebar's daemon deletes the CTNET bearer → ModemManager goes
+`connected -> disconnecting` → NetworkManager fails the activation with
+`modem-no-carrier` and 81voltd logs `Bearer removed remotely`. That is the whole
+"IMS/VoLTE does not work" story — not 5G, not ModemManager, not 81voltd.
+Upstream master has the loop removed; trixie's 6.3.4 still has it.
+Patch: `spacebar-6.3.4-remove-deleteBearer.patch` (deletes the loop, keeps
+`listBearers()` so the lambdas that capture it still compile).
+
+Rebuild on the phone:
+
+```sh
+apt-get build-dep spacebar
+apt-get source spacebar
+cd spacebar-6.3.4
+patch -p1 < .../patches/spacebar-6.3.4-remove-deleteBearer.patch
+dpkg-buildpackage -b -uc -us
+sudo dpkg -i ../spacebar_6.3.4-1_arm64.deb
+```
+
+The patched deb is in `debs/` (`spacebar_6.3.4-1_arm64.deb`, daemon md5
+`19648c6322dc79e19062147bc8b3b551`); stage 40 installs it, stage 62 checks the
+md5.
+
+Verified 2026-12-18 (after a reboot, patched daemon autostarted by the user
+session): `nmcli con up CTNET` → CTNET (`qmapmux0.1`) and IMS (`qmapmux0.0`) are
+connected at the same time, NM shows `CTNET:qrtr3:activated`, 81voltd quiet, and
+cellular data works (HTTP 200 with `SO_BINDTODEVICE=qmapmux0.1`).
