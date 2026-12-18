@@ -226,3 +226,17 @@ to bool` — the plugin's Q_PROPERTY READ does not work), so the two
 `Connections` handlers are now no-ops and the click handlers alone own
 `toggledOn` (no argument signals → no sync). Dialer md5
 `6bfb661d700702f0598bb970a9b07be7`.
+
+### After deploying a new dialer on an existing device: clear the QML cache
+
+Qt keeps compiled QML in `~/.cache/KDE/dialer/qmlcache` (keyed by source URL).
+After replacing `plasma-dialer`, the cached `CallPage.qmlc` (2026-12-17) stayed
+valid and was still used, so the dialer kept running the **original**
+CallPage.qml while the binary already contained the patch — three rebuilds
+appeared to have no effect. `rm -rf ~/.cache/KDE/dialer/qmlcache` and restart the
+dialer fixed it (cache rebuilt: 68 files at 20:26).
+
+Verified 2026-12-18 20:26 with dbus-monitor: Speaker taps alternate
+`setSpeakerMode(true) -> false -> true -> false` (and EnableSpeaker likewise),
+Mute alternates too, and the UI highlights the toggled button. A fresh image has
+no qmlcache.

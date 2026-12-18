@@ -310,3 +310,18 @@ no usable sink`，实际音频正常）。
   `toggledOn` 只由 onClicked 自己翻转（`toggledOn = !toggledOn; const speakerMode =
   toggledOn`）。新 dialer md5 `6bfb661d700702f0598bb970a9b07be7`，stage 40/62 更新、
   已安装；拨号器被重启后待用户复测。
+
+### 2026-12-18 20:26 · 真正的元凶：拨号器的 QML 磁盘缓存
+
+- 三次重编后 QML 修复都没生效：`~/.cache/KDE/dialer/qmlcache`（Dec 17 23:21）里的
+  `CallPage.qmlc` 一直有效，拨号器跑的是**原始** CallPage.qml。日志
+  `qrc:/call/CallPage.qml:57: Error: Cannot assign [undefined] to bool` 的行号 57
+  正对应上一版（读属性版）的 `muteButton.toggledOn = DialerUtils.mute` —— 说明
+  加载的是缓存里的旧 qmlc。
+- 修复：`rm -rf ~/.cache/KDE/dialer/qmlcache` + 重启拨号器（重建 68 个 qmlc，20:26）。
+- 验证（dbus-monitor）：Speaker 点击 `setSpeakerMode(true) → false → true → false`；
+  `EnableSpeaker` 同；`setMute` 也 true/false 切换；**UI 上按钮出现高亮切换**
+  （toggledOn 真的在变）。用户确认外放↔听筒双向切换、静音键有效。
+- 结论：前三次“QML 修复无效”是缓存所致；代码修复本身正确（最终的 Connections
+  no-op + onClicked 翻转）。**部署新版拨号器到已有设备后必须清 qmlcache**；
+  全新镜像没有缓存。
