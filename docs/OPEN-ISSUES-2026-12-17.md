@@ -139,7 +139,8 @@ keyfile 里密码正常（`gsm.password-flags: 0 (none)`，密码在 keyfile 中
    断开/删除所有其它 bearer（6.3.4 的 `modemcontroller.cpp` 循环；master 已删）。
    补丁 `patches/spacebar-6.3.4-remove-deleteBearer.patch` + 重编的 deb 在 `debs/`，
    stage 40 安装、62 校 md5；设备上**重启后**验证：daemon 自启，CTNET+IMS 共存，数据通。
-   剩余：**VoLTE 通话实测**（打一通电话）。
+   **VoLTE 通话已实测通过**（2026-12-18 19:25，mmcli 拨 10000：dialing → ringing-out →
+  active，RAT 全程保持 LTE，用户确认有声音）。
 2. **① suspend/resume 丢 modem（-22）**：移植 Nura 内核补丁（modem over system sleep，
    kernel 0171–0173）；同时看“充电时 suspend 被拒却丢 modem”的问题（MM 在 about to
    suspend 已移除 modem）。
@@ -186,7 +187,46 @@ keyfile 里密码正常（`gsm.password-flags: 0 (none)`，密码在 keyfile 中
   cellular 数据通（`SO_BINDTODEVICE=qmapmux0.1` → HTTP 200）。
 - **真实重启后**（2026-12-18 12:43）：打补丁的 daemon 随用户登录自启（PID 1788，
   md5 19648c63…），`nmcli con up CTNET` 后 CTNET+IMS 仍共存，数据通。
-  → IMS 部分已解决；**VoLTE 通话待实测**。
+  → IMS 部分已解决；**VoLTE 通话已验证**（2026-12-18 19:25 拨 10000：dialing → ringing-out
+→ active，RAT 保持 LTE，用户确认有声音；`callaudiod` 虽打印 `card has no voice profile and
+no usable sink`，实际音频正常）。
 - 仓库：`debs/spacebar_6.3.4-1_arm64.deb`、`debs/spacebar-6.3.4-remove-deleteBearer.patch`、
   `patches/README.md` 新增一节、stage 40 安装、stage 62 校验 daemon md5。
 - 注意：r8 快照（D:）是在时区修复与 spacebar 修复**之前**打的 → 下次 r9 重建会带上。
+
+## 2026-12-18 晚 · modem 再次丢失 → 拨号失败（① 复现）
+
+用户 19:14 拨 10000 失败。不是 IMS/拨号栈问题：**ModemManager 里没有 modem**。
+
+- 13:26:01 kernel `mhi mhi0: Allowing M3 transition` → M3；
+- 13:26:49 MM：`port qrtr3 timed out 2 consecutive times`、`bearer0 reloading stats failed: QMI Transaction timed out`；
+- 13:26:51 kernel：`mhi mhi0: Did not enter M0 state, MHI state: M3, PM state: M3->M0`；
+  `mhi-pci-generic 0002:01:00.0: failed to resume device: -5`
+  → `device recovery started` → PCIe secondary bus reset →
+  `pcieport 0002:00:00.0: broken device, retraining non-functional downstream link at 2.5GT/s`
+  → `retraining failed` → `mhi-pci-generic: reset failed` / `Recovery failed: -25`；
+- 81voltd：`QRTR modem removed`；`mmcli -L` → `No modems were found`；
+- 19:14:47 modem-daemon：`Starting a call "10000" via .../Modem/0` →
+  `deviceUni not found: "/org/freedesktop/ModemManager1/Modem/0"`（拨号失败的直接原因）。
+- 现场处理：`/sys/bus/pci/devices/0002:01:00.0/remove` + `/sys/bus/pci/rescan`、
+  根端口 `0002:00:00.0/reset` 都试过 —— 设备没有重新枚举（链路训练失败）→ **需要重启（冷启动）**。
+- 日志里没有 suspend/PM 事件（13:30–19:00 仍有 2875 条日志，系统未挂起）→ 是 MHI 自身的
+  M3→M0 恢复失败，正是 ①“modem over system sleep / MHI 低功耗”的内核问题（Nura 内核补丁
+  0171–0173），与 morning suspend 那几例同源。
+- 拨号栈本身没问题（modem-daemon 正常发起了 `Call`）；VoLTE 实测被这个 modem 丢失打断。
+
+## 2026-12-18 19:25 · VoLTE 通话实测通过（信令 + 音频）
+
+重启（19:21:17）后 modem 回来（PCIe 重新枚举），CTNET + IMS 共存再次确认。
+用 mmcli 发起 10000 测试呼叫：
+
+- `mmcli -m 0 --voice-status` → `emergency only: no`；
+- `mmcli -m 0 --voice-create-call='number=10000'` → `Call/0`；
+- MM：`unknown -> dialing -> ringing-out`（19:25:32）→ **`active`（19:25:35）**；
+- 通话期间 `access tech` **全程 lte**（无 2G/3G 回落），IMS bearer（`qmapmux0.0`）保持；
+  CTNET（`qmapmux0.1`）在挂断后仍在；
+- `mmcli --voice-hangup-all` → `operation successful`，`No calls were found`；
+- **用户确认通话有声音** —— 音频正常（`callaudiod` 同时打印 `card has no voice profile
+  and no usable sink`，但不影响实际音频；该提示待查，不影响 VoLTE）。
+
+→ **VoLTE 通话（信令 + 音频）已验证通过**。IMS/VoLTE 问题闭环。
