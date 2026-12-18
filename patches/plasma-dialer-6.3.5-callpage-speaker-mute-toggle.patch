@@ -1,6 +1,27 @@
 --- a/plasma-dialer/src/qml/call/CallPage.qml
 +++ b/plasma-dialer/src/qml/call/CallPage.qml
-@@ -161,7 +161,8 @@
+@@ -49,12 +49,16 @@
+     title: i18n("Active call list")
+ 
+     Connections {
+-        function onMuteChanged(muted) {
+-            muteButton.toggledOn = muted;
++        // The QML-visible signals carry no argument (moc limitation in
++        // DeclarativeDialerUtils), so read the D-Bus property instead — with the
++        // undefined argument `toggledOn` became undefined and every click sent
++        // the same value again (Speaker stuck on).
++        function onMuteChanged() {
++            muteButton.toggledOn = DialerUtils.mute;
+         }
+ 
+-        function onSpeakerModeChanged(enabled) {
+-            speakerButton.toggledOn = enabled;
++        function onSpeakerModeChanged() {
++            speakerButton.toggledOn = DialerUtils.speakerMode;
+         }
+ 
+         target: DialerUtils
+@@ -161,7 +165,8 @@
                  iconSource: "audio-speakers-symbolic"
                  text: i18n("Speaker")
                  onClicked: {
@@ -10,7 +31,7 @@
                      DialerUtils.setSpeakerMode(speakerMode);
                  }
              }
-@@ -174,7 +175,8 @@
+@@ -174,7 +179,8 @@
                  iconSource: toggledOn ? "microphone-sensitivity-muted-symbolic" : "microphone-sensitivity-high-symbolic"
                  text: i18n("Mute")
                  onClicked: {

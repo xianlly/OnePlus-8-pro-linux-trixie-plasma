@@ -286,3 +286,17 @@ no usable sink`，实际音频正常）。
   - `sdx55-callaudiod` 每次 `SelectMode` 重置 SpeakerState/MicState；
   - 复位 daemon（false）与替身状态。
 - 待用户复测：拨 10000 → 默认听筒 → 点外放 → 应到外放；再点回听筒。
+
+### 2026-12-18 20:12 · 外放键第二次点击无效：QML 信号没有参数
+
+- dbus-monitor（user bus）抓用户点击：每次点击都发了 `setSpeakerMode`（4 次，值全是
+  **true**）→ daemon 每次都发 `EnableSpeaker(true)`。链路正常，但值永远是 true。
+- 原因：`CallPage.qml` 的 `Connections` 用
+  `function onSpeakerModeChanged(enabled) { speakerButton.toggledOn = enabled }`，
+  但 QML 层的 `speakerModeChanged()` / `muteChanged()` 信号**没有参数**
+  （`declarative-dialer-utils.h` 的 "moc limitation for NOTIFY"）→ `enabled` 是
+  undefined → `toggledOn` 变 undefined → 下次 `!undefined` 又是 true。mute 同理。
+- 修复：`Connections` 改为读属性 ——
+  `speakerButton.toggledOn = DialerUtils.speakerMode`、
+  `muteButton.toggledOn = DialerUtils.mute`；重编 plasma-dialer（新 md5
+  `c7555d4c726297f1f7e52b48897a5149`，stage 40/62 已更新）、已安装、待用户复测。

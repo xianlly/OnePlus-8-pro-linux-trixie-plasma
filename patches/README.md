@@ -210,3 +210,12 @@ starts at `false`, so after a call that left the speaker on (or any manual
 setSpeakerMode) the next click sent the same value and was swallowed — no
 `EnableSpeaker` reached callaudiod. Always emit now. Daemon md5
 `87210c155362b929e164ad33114b9584`; stage 62 checks it.
+
+The CallPage patch also makes the `Connections` handlers read
+`DialerUtils.speakerMode` / `DialerUtils.mute` instead of using their signal
+arguments: the QML-visible `speakerModeChanged()` / `muteChanged()` signals carry
+**no argument** (moc limitation in `DeclarativeDialerUtils`), so `enabled`
+arrived as `undefined`, `speakerButton.toggledOn` became `undefined`, and
+`!toggledOn` sent `true` on every tap (Speaker stuck on — seen with dbus-monitor:
+all 4 taps sent `setSpeakerMode(true)`). New dialer md5
+`c7555d4c726297f1f7e52b48897a5149`.
