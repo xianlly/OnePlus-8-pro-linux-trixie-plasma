@@ -230,3 +230,29 @@ no usable sink`，实际音频正常）。
   and no usable sink`，但不影响实际音频；该提示待查，不影响 VoLTE）。
 
 → **VoLTE 通话（信令 + 音频）已验证通过**。IMS/VoLTE 问题闭环。
+
+## 2026-12-18 晚 · 通话音频：听筒/外放切换与开关键
+
+用户反馈：通话只有外放、拨号器外放开关无效、音量键不能调通话音量。
+
+根因：
+
+- `sdx55-callaudiod`（我们写的 `org.mobian_project.CallAudio` 替身，切 Top/Bottom
+  Speaker）已装在 `/usr/local/bin`，但**从没被启动**；
+- D-Bus 激活文件 `/usr/share/dbus-1/services/org.mobian_project.CallAudio.service`
+  指向官方 `/usr/bin/callaudiod`，官方版找不到 UCM voice 配置
+  （`Card 'alsa_card.platform-sound' lacks speaker and/or earpiece port`、
+  `No suitable card found`）→ 什么都不做；拨号器的外放开关（`EnableSpeaker`）无反应。
+- 通话音频走 hostless CS-Voice PCM（`sdx55-callaudio` 持有），不走 PipeWire →
+  音量键（调 PipeWire 默认 sink）控制不了它。
+
+修复：
+
+- 激活文件 Exec 改为 `/usr/local/bin/sdx55-callaudiod`；已加入 repo
+  `files/usr/share/dbus-1/services/org.mobian_project.CallAudio.service`；
+- 停掉官方 callaudiod，`busctl --user call … SelectMode 1` 触发激活 →
+  替身（python3 /usr/local/bin/sdx55-callaudiod）拿到名称；
+- 验证：`SelectMode(1)` → Bottom Speaker Switch off / Top Speaker Volume 100（听筒）；
+  `EnableSpeaker(true)` → Bottom on / Top 182（外放）；`EnableSpeaker(false)` → 回听筒；
+  拨打 10000 通话中 mixer 为听筒、`VoiceMixer` on、voice path on/off 正常。
+- **音量键仍不控制通话音量**（hostless PCM 不在 PipeWire 里）——待办。
