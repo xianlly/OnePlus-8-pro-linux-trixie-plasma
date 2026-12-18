@@ -1,4 +1,4 @@
-﻿# Clean Plasma rootfs rebuild (2026-12-14)
+# Clean Plasma rootfs rebuild (2026-12-14)
 
 Second clean rebuild, this time on **trixie 13.8** (the product baseline) with
 every fix from the 2026-12-14 session folded into `build/`. Built natively on the
@@ -427,3 +427,44 @@ Issues fixed during this build:
   var/, except var/tmp) to 755; stage 61 runs `dpkg --configure -a` before enabling
   units. After the chmod on the existing build root, all three packages configured
   and stage 62 passed.
+
+## r9 build (2026-12-18)
+
+Second full pipeline build on the device (stages 10 … 62, 62-verify problems: 0,
+1818 packages). Snapshot:
+`Plasma-Trixie-2026-12-18-r9\plasma-trixie-20261218-r9.tar.zst`
+(3,161,821,882 B, sha256 `15fe331b…`). Swapped into `/new-root` and booted
+21:31:39; the r8 tree is kept at `/new-root-r8`.
+
+r9 = r8 + the 2026-12-18 fixes: spacebar 6.3.4 (bearer loop), plasma-dialer
+6.3.5 (Speaker/Mute toggle), sdx55-callaudiod CallAudio activation (+ volume keys
+via the PipeWire sink), modem-lte-only `-m any`, timezone Asia/Shanghai,
+etc/pam.d + etc/fstab permissions, USTC `.flatpakrepo`.
+
+Build fixes found in r9:
+
+- **modemmanager deb**: the D: `Forky-Working-2026-12-12\patched-debs`
+  `modemmanager_1.24.2-2_arm64_mhi-net.deb` needs `libc6 (>= 2.42)` but trixie
+  has 2.41 → stage 30 failed. Repacked the installed trixie build
+  (`dpkg-repack` on the live r8, `Depends libc6 (>= 2.38)`) into
+  `/srv/build/debs/modemmanager_1.24.2-2_arm64_mhi-net.deb`.
+- **flatpakrepo**: USTC mirrors the flatpak repo but serves no `.flatpakrepo`;
+  SJTU's redirects to dl.flathub.org and the remote-add stalled ~5 min. Saved
+  SJTU's file with `Url=https://mirrors.ustc.edu.cn/flathub/` in
+  `build/flathub-ustc.flatpakrepo` (GPGKey kept) and stage 42 adds from it.
+- **appstream**: `flatpak update --appstream` wiped the pre-seeded 103 M tree and
+  crawled at ~13 KB/s (USTC's config still redirects to dl.flathub.org). Stage 42
+  now skips the download when `appstream/flathub/aarch64/active` exists.
+- **CallAudio activation clobbered**: callaudiod (pulled by plasma-mobile-phone
+  in stage 40) installs its own `/usr/share/dbus-1/services/…service` pointing
+  at `/usr/bin/callaudiod`, overwriting the stage-30 overlay. Stage 40 now
+  re-installs the repo file after the package. Stage 62 caught this in r9.
+- **world-writable /etc**: etc/pam.d/kde, kde-smartcard, kde-fingerprint and
+  etc/fstab came from the Windows tar as 0777. Stage 30 normalizes etc/pam.d and
+  chmods etc/fstab 0644; stage 62 now fails on any world-writable file under /etc.
+- **BOM**: `40-desktop.sh` / `62-verify.sh` had a UTF-8 BOM from PowerShell
+  `Set-Content` → stage 40 logged `#!/bin/sh: not found`; stripped.
+- pre-seeded from the live r8: apt cache (485 → 608 debs), flatpak appstream
+  (103 M), waydroid images (1.9 G + 403 M) with the preinstalled symlink →
+  `waydroid init` took 30 s instead of a download; stage 45 camera build-deps
+  were fast (USTC debian-security).
