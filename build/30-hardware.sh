@@ -234,11 +234,14 @@ say "normalize modes"
 # NetworkManager credentials are deliberately NOT touched here.
 for rel in etc/systemd/system etc/udev/rules.d etc/modprobe.d etc/default etc/kernel \
            etc/wireplumber etc/xdg etc/systemd/resolved.conf.d etc/NetworkManager/conf.d \
+           etc/pam.d \
            usr/lib/systemd/system usr/lib/udev/rules.d usr/share/dbus-1; do
     [ -d "$ROOT/$rel" ] || continue
     find "$ROOT/$rel" -type d -exec chmod 755 {} +
     find "$ROOT/$rel" -type f -exec chmod 644 {} +
 done
+# etc/fstab comes from the overlay too (r9 had it 0777); it must stay 0644
+[ -f "$ROOT/etc/fstab" ] && chmod 644 "$ROOT/etc/fstab"
 for rel in usr/local/bin usr/local/sbin usr/libexec/tqftpserv; do
     [ -d "$ROOT/$rel" ] || continue
     find "$ROOT/$rel" -type d -exec chmod 755 {} +

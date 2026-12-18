@@ -1,4 +1,4 @@
-﻿#!/bin/sh
+#!/bin/sh
 # Stage 62: final closure check — must run AFTER every copying stage.
 #
 # This exists because the check that used to live in stage 30 was useless for the
@@ -116,6 +116,15 @@ for d in etc usr var; do
         bad=$((bad+1))
     fi
 done
+# the r9 build found etc/pam.d/kde* and etc/fstab world-writable (Windows tar)
+_ww=$(find "$ROOT/etc" -type f -perm -002 2>/dev/null | wc -l)
+if [ "$_ww" -eq 0 ]; then
+    echo "  ok       no world-writable files under /etc"
+else
+    echo "  BAD      $_ww world-writable files under /etc:"
+    find "$ROOT/etc" -type f -perm -002 2>/dev/null | head -5 | sed 's/^/           /'
+    bad=$((bad+1))
+fi
 
 echo
 echo "=== mobile data prerequisites (ModemManager 1.24.2, libqmi 1.38, only CTNET) ==="

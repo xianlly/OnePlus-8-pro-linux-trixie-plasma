@@ -1,4 +1,4 @@
-﻿#!/bin/sh
+#!/bin/sh
 # Stage 40: Plasma session.
 #
 # greetd vt=7 (not 1: getty@tty1 would fight it) and the *desktop* shell first:
@@ -143,5 +143,12 @@ chroot_run "$ROOT" dpkg -i /tmp/plasma-dialer_6.3.5-1_arm64.deb 2>&1 | tail -2
 rm -f "$ROOT/tmp/plasma-dialer_6.3.5-1_arm64.deb"
 [ "$(md5sum "$ROOT/usr/bin/plasma-dialer" | awk '{print $1}')" = "6bfb661d700702f0598bb970a9b07be7" ] \
     || die "the plasma-dialer is not the patched build — the in-call speaker button will not work"
+
+# The CallAudio D-Bus activation must point at our sdx55-callaudiod stand-in.
+# The callaudiod package (pulled by plasma-mobile-phone above) installs its own
+# file pointing at /usr/bin/callaudiod, which clobbers the stage 30 overlay;
+# stock callaudiod finds no voice profile on this card and does nothing.
+install -D -m 644 "$REPO/files/usr/share/dbus-1/services/org.mobian_project.CallAudio.service" \
+    "$ROOT/usr/share/dbus-1/services/org.mobian_project.CallAudio.service"
 
 say "done"
