@@ -350,3 +350,29 @@ no usable sink`，实际音频正常）。
   → WiFi 断开（21:09 那次）。需要的话用 `nmcli dev reapply wlp1s0` 或确保有 agent。
 - 待验：WoW 的来电/通知唤醒（modem WAKE# / WiFi magic packet）、长时间睡眠（10 分钟）、
   手机在电池下自动 suspend 的行为。
+### 2026-12-18 23:55 · 移动数据开关没反应 / 关掉 WiFi 后数据起不来
+
+**现象**（用户报告）：关掉 WiFi → 状态栏“移动数据”开关点了没反应；进设置手动打开数据仍不能联网；重启依旧。
+
+**根因**：`CTNET` 连接在 keyfile 里是 `autoconnect=false`（见上面第 4 条与
+BUILD-TRIXIE 的 r4/r5 记录，为了避开 modem 未就绪时的无限重试弹窗）。而 Plasma
+Mobile 的移动数据开关 / 设置的蜂窝页只做两件事（`libppc-mmqmlplugin.so` 里
+`NetworkManager::setWwanEnabled` 与 `Device::setAutoconnect`，日志里的
+`op="device-autoconnect"`）：把 WWAN radio / 设备 Autoconnect 打开。profile 自己
+不自动连接，所以点开关和“手动打开数据”都不会激活 CTNET，只有
+`nmcli con up CTNET` 能起来。`mmcli` 里看到的 connected 是 IMS bearer（apn IMS，
+IPv6-only），不是数据。
+
+**修复**：`nmcli con mod CTNET connection.autoconnect true`（保留默认重试，删掉
+`autoconnect-retries` 行；不要设 0，避免 r4 的弹窗风暴）。
+`build/60-policy.sh` 现在写 `autoconnect=true`，`build/62-verify.sh` 断言它。
+
+**验证**（重启后）：`CTNET` 自动激活（23:53:20），`qmapmux0.1` 拿到 IPv4
+`10.5.218.8/28` + IPv6，默认路由 `10.5.218.9`，`SO_BINDTODEVICE=qmapmux0.1` 的
+TCP 到 `223.5.5.5:53` 成功；`81voltd`/IMS bearer 同时在线。
+
+**附带观察**：23:50 在 81voltd/IMS bearer 已连接时手动 `nmcli con up CTNET`，第一次
+只拿到 IPv6（bearer2 ipv4v6 attempt `operation cancelled`，随后 ipv4/ipv6 bearer，
+ipv4 未成功）；23:51 停 81voltd 后重连拿到 IPv4+IPv6；23:53 重启后 81voltd 与
+CTNET 同时起来也拿到了 IPv4。说明第 2 条的 IMS/CTNET 竞争**仍偶发**（race），
+只是在 autoconnect 开启后重启这次是好的；还需继续观察。
