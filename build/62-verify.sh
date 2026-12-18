@@ -78,7 +78,7 @@ check_one() {
 
 say "ExecStart closure"
 for u in greetd.service ssh.service hexagonrpcd-sdsp.service iio-sensor-proxy.service \
-         modem-wakeup-off.service 81voltd.service sdx55-callaudio.service \
+         81voltd.service sdx55-callaudio.service \
          dsp-firmware.service sdx55-firmware.service ois-gyro.service \
          rtc-keep-clock.service slpi-guard.service ModemManager.service \
          NetworkManager.service bluetooth.service fprintd.service \

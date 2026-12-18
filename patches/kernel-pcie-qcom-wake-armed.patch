@@ -1,0 +1,27 @@
+From: OnePlus 8 Pro trixie work <noreply@localhost>
+Subject: pcie-qcom: only an armed WAKE# reports a wakeup event
+
+The Nura 0173 patch called pm_wakeup_event() from the WAKE# IRQ handler
+unconditionally.  The WLAN (QCA6390) moves WAKE# whenever its link goes down or
+comes up, so its (not armed) controller's WAKE# woke the system ~2 s after every
+suspend.  Guard the report with pcie->wake_armed, which is only set when the
+controller actually enabled the WAKE# wake IRQ (a wakeup endpoint below it).
+
+---
+--- a/drivers/pci/controller/dwc/pcie-qcom.c
++++ b/drivers/pci/controller/dwc/pcie-qcom.c
+@@ -309,7 +309,13 @@
+ {
+ 	struct qcom_pcie *pcie = data;
+ 
+-	pm_wakeup_event(pcie->pci->dev, 2000);
++	/*
++	 * Only an armed WAKE# is a wakeup request. An endpoint whose link
++	 * moves WAKE# during suspend/resume (the WLAN chip) must not wake the
++	 * system when the host did not arm its controller for wakeup.
++	 */
++	if (pcie->wake_armed)
++		pm_wakeup_event(pcie->pci->dev, 2000);
+ 
+ 	return IRQ_HANDLED;
+ }

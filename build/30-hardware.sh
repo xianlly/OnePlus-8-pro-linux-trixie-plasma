@@ -301,7 +301,7 @@ echo "  ok   Debian fprintd absent (D-Bus name stays with /usr/local/bin/fprintd
 say "services"
 for unit in hexagonrpcd-sdsp.service iio-sensor-proxy.service qsee-supplicant.service \
             qsee-app-loader@gfp9608.service 81voltd.service bluetooth.service \
-            NetworkManager.service ModemManager.service modem-wakeup-off.service; do
+            NetworkManager.service ModemManager.service; do
     chroot_run "$ROOT" systemctl enable "$unit" 2>&1 | grep -q 'Created symlink' && echo "  enabled $unit" || true
 done
 chroot_run "$ROOT" systemctl disable fprintd.service 2>/dev/null || true

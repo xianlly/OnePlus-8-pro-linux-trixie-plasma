@@ -240,3 +240,21 @@ Verified 2026-12-18 20:26 with dbus-monitor: Speaker taps alternate
 `setSpeakerMode(true) -> false -> true -> false` (and EnableSpeaker likewise),
 Mute alternates too, and the UI highlights the toggled button. A fresh image has
 no qmlcache.
+
+## Kernel patches (2026-12-18)
+
+The kernel is not part of the rootfs snapshot; see `docs/BUILD-TRIXIE-2026-12-14.md`
+"Kernel rebuild & suspend". Two patches were added to the Nura 232-patch set:
+
+- `kernel-pcie-qcom-wake-armed.patch` — 0173's WAKE# handler only reports a wakeup
+  event when the controller armed the IRQ (`wake_armed`).
+- `kernel-ath11k-wow-oneplus.patch` — WoW pm policy for `oneplus,instantnoodlep` and
+  `ath11k_core_suspend_wow()` skips `ath11k_hif_suspend()` (MHI stays out of M3).
+
+Kernel: tag `sm8250-7.2.0_git20261010` + Nura `kernel-patches/` (232) + these two;
+config from the running `/proc/config.gz`; `-j12` Image dtbs + modules.
+Boot image: `work/kernel/trial-plasma-0172.img` (Image.gz + old ramdisk + dtb).
+
+`modem-wakeup-off.service` and `/usr/local/sbin/modem-wakeup-off.sh` were removed from
+`files/` and stages 30/61/62: they disabled the SDX55/MHI wakeup before suspend and
+undid patch 0172.

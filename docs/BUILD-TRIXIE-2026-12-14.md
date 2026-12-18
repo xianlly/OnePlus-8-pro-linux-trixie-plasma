@@ -1,4 +1,4 @@
-# Clean Plasma rootfs rebuild (2026-12-14)
+﻿# Clean Plasma rootfs rebuild (2026-12-14)
 
 Second clean rebuild, this time on **trixie 13.8** (the product baseline) with
 every fix from the 2026-12-14 session folded into `build/`. Built natively on the
@@ -468,3 +468,50 @@ Build fixes found in r9:
   (103 M), waydroid images (1.9 G + 403 M) with the preinstalled symlink →
   `waydroid init` took 30 s instead of a download; stage 45 camera build-deps
   were fast (USTC debian-security).
+
+## Kernel rebuild & suspend (2026-12-18)
+
+Base: `https://gitlab.nura.eco/soc/qualcomm-sm8250/linux` tag `sm8250-7.2.0_git20261010`
+(253.7 MB tar.gz) + the Nura `kernel-patches/` (232, applied with `patch -p1`, 0 failed)
++ two patches added here:
+
+- `patches/kernel-pcie-qcom-wake-armed.patch` — the 0173 WAKE# handler only reports
+  `pm_wakeup_event()` when the controller armed that IRQ (`pcie->wake_armed`).
+- `patches/kernel-ath11k-wow-oneplus.patch` — select `ATH11K_PM_WOW` for
+  `oneplus,instantnoodlep` (no DMI on this ARM phone) and skip `ath11k_hif_suspend()`
+  in `ath11k_core_suspend_wow()` (MHI out of M3, as Nura 0237 does in
+  `ath11k_wow_op_suspend()`).
+
+Build: `make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j12 Image dtbs` (10m11s,
+Image 47.3 MB / Image.gz 15.1 MB), `make -j12 modules` (614, `INSTALL_MOD_STRIP=1`,
+18 MB). Content of the running kernel config was taken from `/proc/config.gz`
+(`CONFIG_LOCALVERSION=""`, release `7.2.0` so the module vermagic matches).
+
+Boot image: v2 header, page 4096; kernel Image.gz replaced, switchroot ramdisk and the
+dtb (md5 unchanged) kept; `fastboot flash boot_a trial-plasma-0172.img`.
+
+What was wrong and fixed:
+
+1. the running #114 kernel had no 0172 (`mhi_pci_generic` lacked
+   `device_set_wakeup_enable`), so the modem was not a wakeup device; the rebuilt
+   module sets `0002:01:00.0/power/wakeup = enabled`.
+2. the 0173 WAKE# handler called `pm_wakeup_event(dev, 2000)` on every edge, and the
+   WLAN link down/up pulls WAKE# → ~2 s wake. Guarded with `wake_armed`.
+3. ath11k's WoW pm policy came only from the DMI quirk list (Lenovo laptops); no DMI
+   on the phone → default power-down path → MHI reset + firmware reload every suspend.
+   Added the `oneplus,instantnoodlep` compatible check.
+4. `ath11k_core_suspend_wow()` still called `ath11k_hif_suspend()` (MHI M3) — Nura 0237
+   only patched `ath11k_wow_op_suspend()`. Removed it as well.
+5. `modem-wakeup-off.service` (old workaround, stage 30/61 and files/) disabled the
+   SDX55/MHI wakeup before every suspend, undoing 0172 → modem disappeared from
+   ModemManager after the 2026-12-18 22:53 suspend. Unit + script removed from files/
+   and stage 30 / 61 / 62.
+
+Verified: with `nmcli con modify OnePlusrt 802-11-wireless.wake-on-wlan magic`, WiFi and
+modem PCI wakeup enabled, the modem-wakeup-off unit gone: `PM: suspend entry (s2idle)`
+→ 20 s → RTC alarm wakes; wakeup_sources shows only the RTC; `mhi mhi0` M3→M0,
+`mmcli` still connected; no MHI recovery/resume errors.
+
+Note: non-interactive `nmcli con up OnePlusrt` fails with
+`no-secrets: No agents were available` (disconnects WiFi); the wake-on-wlan setting is
+persisted in the connection profile (0x8 = magic).

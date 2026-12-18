@@ -1,0 +1,49 @@
+From: OnePlus 8 Pro trixie work <noreply@localhost>
+Subject: wifi: ath11k: WoW policy for the OnePlus 8 Pro, MHI out of M3
+
+The ath11k picks ATH11K_PM_WOW only through the DMI quirk table (Lenovo
+laptops).  This ARM phone has no DMI, so pm_policy stayed ATH11K_PM_DEFAULT and
+system suspend always took the power-down path (MHI reset, firmware reload,
+~1-2 s wake).  Select ATH11K_PM_WOW via of_machine_is_compatible() and skip
+ath11k_hif_suspend() in ath11k_core_suspend_wow() as the Nura WoW patch already
+does in ath11k_wow_op_suspend().  With nmcli 802-11-wireless.wake-on-wlan=magic
+the QCA6390 keeps D0 and MHI stays out of M3; suspend then lasts until a real
+wakeup (verified 20 s RTC alarm, 2026-12-18).
+
+---
+--- a/drivers/net/wireless/ath/ath11k/core.c
++++ b/drivers/net/wireless/ath/ath11k/core.c
+@@ -1192,12 +1192,12 @@
+ 	ath11k_hif_irq_disable(ab);
+ 	ath11k_hif_ce_irq_disable(ab);
+ 
+-	ret = ath11k_hif_suspend(ab);
+-	if (ret) {
+-		ath11k_warn(ab, "failed to suspend hif: %d\n", ret);
+-		return ret;
+-	}
+-
++	/*
++	 * MHI stays out of M3 for WoW, as with the vendor driver: in M3 the
++	 * firmware may not master the bus, cannot page code in from host
++	 * memory and wakes the host at once with WOW_REASON_PAGE_FAULT.
++	 * ath11k_wow_op_suspend() already skips ath11k_hif_suspend().
++	 */
+ 	return 0;
+ }
+ 
+@@ -2691,6 +2691,14 @@
+ 	dmi_id = dmi_first_match(ath11k_pm_quirk_table);
+ 	if (dmi_id)
+ 		ab->pm_policy = (kernel_ulong_t)dmi_id->driver_data;
++	else if (of_machine_is_compatible("oneplus,instantnoodlep"))
++		/*
++		 * This ARM phone has no DMI. The QCA6390 on the OnePlus 8 Pro
++		 * has no PCIe D3cold (see the WoW patches), so it needs the WoW
++		 * policy (keep the device in D0 / MHI out of M3) for system
++		 * suspend.
++		 */
++		ab->pm_policy = ATH11K_PM_WOW;
+ 	else
+ 		ab->pm_policy = ATH11K_PM_DEFAULT;
+ 

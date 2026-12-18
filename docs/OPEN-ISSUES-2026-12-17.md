@@ -1,4 +1,4 @@
-# 待处理问题 — 2026-12-17 晚
+﻿# 待处理问题 — 2026-12-17 晚
 
 2026-12-17 白天排查出来的未解决问题，晚上处理。已修的见最后一节。
 
@@ -325,3 +325,28 @@ no usable sink`，实际音频正常）。
 - 结论：前三次“QML 修复无效”是缓存所致；代码修复本身正确（最终的 Connections
   no-op + onClicked 翻转）。**部署新版拨号器到已有设备后必须清 qmlcache**；
   全新镜像没有缓存。
+
+### 2026-12-18 23:20 · 内核：suspend 完整保持（WoW + modem WAKE#），modem 不再掉线
+
+- 内核源码 tag `sm8250-7.2.0_git20261010` + Nura 232 个 kernel-patches，`make -j12 Image dtbs`
+  10m11s、`make -j12 modules`（614 个，strip 后 18M）；新 boot 镜像写 boot_a。
+- 运行中的旧内核（#114）没有 0172（新 `mhi_pci_generic` 才带 `device_set_wakeup_enable`），
+  重建后 SDX55 `power/wakeup=enabled`、GPIO87 `pcie-wake` 已注册。
+- 仍 ~2s 醒：0173 的 WAKE# IRQ handler 无条件 `pm_wakeup_event(dev, 2000)`，而 QCA6390
+  链路 down/up 也会拉 WAKE# → 加 `pcie->wake_armed` 守卫
+  （`patches/kernel-pcie-qcom-wake-armed.patch`）。
+- 仍 ~2s 醒：`ath11k` 的 pm_policy 只从 DMI 白名单（Lenovo 笔记本）选，本机 ARM 无 DMI →
+  `of_machine_is_compatible("oneplus,instantnoodlep")` 选 `ATH11K_PM_WOW`
+  （`patches/kernel-ath11k-wow-oneplus.patch`）。
+- 仍 ~2s 醒：`ath11k_core_suspend_wow()` 末尾仍调 `ath11k_hif_suspend()`（MHI 进 M3），
+  Nura 0237 只跳过了 `ath11k_wow_op_suspend` 里的那次 → 同步跳过。
+- 结果：suspend 20 秒（RTC alarm 唤醒），wakeup_sources 只有 RTC；WiFi/modem 均不触发
+  wake；modem 保持 connected，WiFi 已连、`wake-on-wlan=0x8`。
+- 必须删掉旧的 `modem-wakeup-off.service` + `/usr/local/sbin/modem-wakeup-off.sh`：
+  它在每次 suspend 前把 SDX55/MHI 的 wakeup 改回 disabled（把 0172 抵消掉），
+  导致 modem 在 22:53 那次 suspend 后从 ModemManager 消失（81voltd: QRTR modem removed）。
+  仓库的 files/ 与 stage 30/61/62 引用已删除。
+- 踩坑：非交互 `nmcli con up OnePlusrt` 会因 `no-secrets: No agents were available` 失败
+  → WiFi 断开（21:09 那次）。需要的话用 `nmcli dev reapply wlp1s0` 或确保有 agent。
+- 待验：WoW 的来电/通知唤醒（modem WAKE# / WiFi magic packet）、长时间睡眠（10 分钟）、
+  手机在电池下自动 suspend 的行为。
