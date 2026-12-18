@@ -1,0 +1,18 @@
+--- a/kde-telephony-daemon/src/dialer-utils.cpp
++++ b/kde-telephony-daemon/src/dialer-utils.cpp
+@@ -26,10 +26,11 @@
+ 
+ void DialerUtils::setSpeakerMode(bool enabled)
+ {
+-    if (m_speakerMode != enabled) {
+-        m_speakerMode = enabled;
+-        Q_EMIT speakerModeChanged(m_speakerMode);
+-    }
++    // Always emit: the dialer's QML toggle and this cached value can diverge
++    // (e.g. a new CallPage starts with toggledOn=false while the last call left
++    // this true), and the old "only on change" guard then swallowed the click.
++    m_speakerMode = enabled;
++    Q_EMIT speakerModeChanged(m_speakerMode);
+ }
+ 
+ void DialerUtils::fetchMute()

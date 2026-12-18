@@ -87,7 +87,9 @@ def on_call(con, sender, path, iface, method, params, inv):
                 'EnableSpeaker': ('SpeakerState', int),
                 'MuteMic': ('MicState', int)}[method]
     state[key] = val(params.unpack()[0])
-    if method == 'SelectMode' and state['AudioMode'] == 0:
+    if method == 'SelectMode':
+        # callaudiod semantics: every call starts on the earpiece, unmuted — a
+        # stale SpeakerState/MicState from the previous call must not leak in.
         state['SpeakerState'] = state['MicState'] = 0
     route()
     inv.return_value(GLib.Variant('(b)', (True,)))

@@ -202,3 +202,11 @@ Rebuild: `apt-get build-dep plasma-dialer`, `apt-get source plasma-dialer`,
 `patch -p1 < …`, `dpkg-buildpackage -b -uc -us`, `dpkg -i ../plasma-dialer_6.3.5-1_arm64.deb`.
 The patched deb is in `debs/` (md5 of `/usr/bin/plasma-dialer`
 `5d3d691e6b955c0d120187642ba0af49`); stage 40 installs it, stage 62 checks the md5.
+
+`plasma-dialer-6.3.5-daemon-always-emit-speaker.patch` (kde-telephony-daemon,
+`dialer-utils.cpp`): `DialerUtils::setSpeakerMode` used to emit only when the
+value changed. The daemon caches `m_speakerMode` and the dialer's QML toggle
+starts at `false`, so after a call that left the speaker on (or any manual
+setSpeakerMode) the next click sent the same value and was swallowed — no
+`EnableSpeaker` reached callaudiod. Always emit now. Daemon md5
+`87210c155362b929e164ad33114b9584`; stage 62 checks it.

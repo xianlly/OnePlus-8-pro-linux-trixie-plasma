@@ -270,3 +270,19 @@ no usable sink`，实际音频正常）。
   在通话时每 0.5 s 跑一次 `wpctl get-volume @DEFAULT_AUDIO_SINK@`，按
   `base × 4 × volume` 写 `Top Speaker Volume`（0.25→100、0.5→200、0.1→40 已验证）。
   音量键改的是默认 sink 音量 → 通话增益跟着变。
+
+### 2026-12-18 20:03 · 外放键的真正原因：daemon 缓存吞掉了点击
+
+- 只改 `CallPage.qml` 的 toggledOn 还不够：`DialerUtils::setSpeakerMode` 只在值
+  **变化**时发信号，而 daemon 缓存 `m_speakerMode`。一旦它停在 true（我们的 D-Bus
+  测试设过，或上一通电话最后是外放），新 CallPage 的 toggledOn 从 false 开始，
+  点“外放”发 true → daemon 认为没变 → 不发 `EnableSpeaker` → 声音留在听筒。
+  这就是“外放键无效”的原因。
+- 已确认硬件路由本身没问题：把 `SpeakerState` 设为 1 后用户在通话里听到**外放**。
+- 修复：
+  - `kde-telephony-daemon` 的 `DialerUtils::setSpeakerMode` 改为**总是**发信号
+    （`patches/plasma-dialer-6.3.5-daemon-always-emit-speaker.patch`；daemon md5
+    `87210c155362b929e164ad33114b9584`，stage 62 校）；
+  - `sdx55-callaudiod` 每次 `SelectMode` 重置 SpeakerState/MicState；
+  - 复位 daemon（false）与替身状态。
+- 待用户复测：拨 10000 → 默认听筒 → 点外放 → 应到外放；再点回听筒。

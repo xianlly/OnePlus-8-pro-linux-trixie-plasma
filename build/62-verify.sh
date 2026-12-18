@@ -241,6 +241,11 @@ _sb_md5=$(md5sum "$ROOT/usr/lib/aarch64-linux-gnu/libexec/spacebar-daemon" 2>/de
 _pd_md5=$(md5sum "$ROOT/usr/bin/plasma-dialer" 2>/dev/null | awk '{print $1}')
 [ "$_pd_md5" = "5d3d691e6b955c0d120187642ba0af49" ] || {
     echo "  BAD      plasma-dialer is not the patched build (md5 ${_pd_md5:-missing}) — the in-call Speaker button does nothing"; comm_ok=0; }
+# the daemon's DialerUtils::setSpeakerMode used to emit only when the value
+# changed; the QML toggle starts at false, so a stale true swallowed the click.
+_daemon_md5=$(md5sum "$ROOT/usr/lib/aarch64-linux-gnu/libexec/kde-telephony-daemon" 2>/dev/null | awk '{print $1}')
+[ "$_daemon_md5" = "87210c155362b929e164ad33114b9584" ] || {
+    echo "  BAD      kde-telephony-daemon is not the patched build (md5 ${_daemon_md5:-missing}) — speaker clicks can be swallowed by a stale state"; comm_ok=0; }
 # the CallAudio D-Bus name must activate the port's stand-in; the stock
 # callaudiod finds no voice profile/ports on this card and does nothing.
 if grep -q '^Exec=/usr/local/bin/sdx55-callaudiod' \
