@@ -9,13 +9,16 @@
 # ModemManager does not keep the mode across a modem reset: after a reboot the
 # modem is back on 2g,3g,4g,5g / preferred 5g (seen 2026-12-17 20:18). Run this
 # at boot once the modem is enabled; mmcli takes the values as '2g|4g'.
+#
+# -m any, not -m 0: after a modem recovery the ModemManager object is Modem/1
+# and a hard-coded index would miss it (seen 2026-12-18 19:42 -> 19:48).
 set -u
 MM=mmcli
 for _ in $(seq 1 90); do
-    state=$($MM -m 0 2>/dev/null | sed -n 's/.*state: //p' | head -1)
+    state=$($MM -m any 2>/dev/null | sed -n 's/.*state: //p' | head -1)
     case "$state" in
         *enabled*|*registered*|*searching*|*connecting*|*connected*) break ;;
     esac
     sleep 2
 done
-$MM -m 0 --set-allowed-modes='2g|4g' --set-preferred-mode=4g
+$MM -m any --set-allowed-modes='2g|4g' --set-preferred-mode=4g
