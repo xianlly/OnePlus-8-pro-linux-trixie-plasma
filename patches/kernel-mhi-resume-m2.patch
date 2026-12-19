@@ -1,0 +1,34 @@
+From: OnePlus 8 Pro trixie work <noreply@localhost>
+Subject: bus: mhi: resume from MHI_PM_M2 / MHI_PM_M0 after the ath11k WoW suspend
+
+The WoW suspend path keeps the MHI out of M3 (0237).  During the sleep the
+device can go idle to M2 (mhi_pm_m1_transition -> MHI_PM_M2).  __mhi_pm_resume()
+only allows the M3 -> M3_EXIT -> M0 transition, so on wake it fails with
+"Error setting to PM state: M3->M0 from: M2" (-EIO) -> ath11k resume fails
+(-5) -> WiFi firmware dead (WMI timeouts) and the modem is left broken as
+well (2026-12-19 00:15:31).  For MHI_PM_M2 /MHI_PM_M0 go back to M0 through
+mhi_pm_m0_transition() instead.
+
+---
+--- a/drivers/bus/mhi/host/pm.c
++++ b/drivers/bus/mhi/host/pm.c
+@@ -969,6 +969,19 @@
+ 	if (MHI_PM_IN_ERROR_STATE(mhi_cntrl->pm_state))
+ 		return -EIO;
+ 
++	/*
++	 * The ath11k WoW suspend leaves the MHI out of M3.  While the host
++	 * sleeps the link may already have gone idle to M2 (or stayed in M0).
++	 * The M3 exit state machine below cannot be entered from those states;
++	 * go back to M0 through the regular M0 transition instead.
++	 */
++	if (mhi_cntrl->pm_state == MHI_PM_M2 || mhi_cntrl->pm_state == MHI_PM_M0) {
++		dev_dbg(dev, "Resuming from %s (MHI state: %s)\n",
++			to_mhi_pm_state_str(mhi_cntrl->pm_state),
++			mhi_state_str(mhi_get_mhi_state(mhi_cntrl)));
++		return mhi_pm_m0_transition(mhi_cntrl);
++	}
++
+ 	if (mhi_get_mhi_state(mhi_cntrl) != MHI_STATE_M3) {
+ 		dev_warn(dev, "Resuming from non M3 state (%s)\n",
+ 			 mhi_state_str(mhi_get_mhi_state(mhi_cntrl)));

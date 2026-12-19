@@ -412,3 +412,38 @@ modem 在 registered/connected/enabled/searching 时，执行 `nmcli con up CTNE
 `activateConnection()`（或固定 `autoconnect` 为真时跳过 update），重建该包；上游
 [DMR 226](https://invent.kde.org/plasma/plasma-mobile/-/merge_requests/226) 起的这段代码
 从 2022 年就是这个写法。
+### 2026-12-19 08:18 · 休眠唤醒后 WiFi+modem 同时失效：MHI 从 M2 恢复失败（已打补丁，待复现验证）
+
+**日志**（boot -1：00:08:16 → 07:50:20；07:50 用户重启）：三次 s2idle —— 00:15:01→00:15:31（30 s，logind 自动挂起）、
+01:15:46→07:17:18（6 h，电源键）、07:23:48→07:41:35（18 min）。**00:15:31 第一次唤醒就已出错**：
+
+- WiFi：`mhi mhi1: Entered with PM state: M2, MHI state: M2` → `Error setting to PM state: M3->M0 from: M2`
+  → `ath11k_pci: failed to resume mhi: -5` → `failed to resume core: -5`；之后 `wmi command 16387 timeout`
+  / `failed to enable PMF QOS: (-11)` 每 ~3 s 到重启；`wpa_supplicant: Could not set interface wlp1s0 flags (UP):
+  Resource temporarily unavailable` → `NetworkManager: Couldn't initialize supplicant interface`.
+- modem：`mhi-pci-generic 0002:01:00.0: Unable to change power state from D3cold to D0, device inaccessible`
+  → `failed to resume device: -22` → `device recovery started`（之后没恢复，MM 里 modem 消失）;
+  `qcom_mhi_qrtr mhi0_IPCR ... -22`; `mhi mhi0: ... Resuming from non M3 state (SYS ERROR)`。
+- mac80211 WARNING `Hardware became unavailable upon resume`（ieee80211_reconfig / drv_stop）；
+  systemd-journald watchdog ABRT（journal 文件损坏重命名）。
+
+**原因（WiFi）**：WoW suspend 跳过 `ath11k_hif_suspend()` → MHI 不进 M3 → 空闲时 `mhi_pm_m1_transition()`
+把它设成 `MHI_PM_M2`；`__mhi_pm_resume()` 只允许 `M3 → M3_EXIT → M0`，从 M2 进不了 M3_EXIT → -EIO。
+
+**检查组**：
+- `/usr/lib/systemd/system-sleep/00-wakeup-probe`（临时）在 pre-suspend 记录：modem
+  `0002:01:00.0 wakeup=enabled d3cold_allowed=1`、wifi `0000:01:00.0 wakeup=enabled`、
+  pcie@1c00000/1c10000 的 L2 transition count = 0 → **wakeup 设置没有被关**，D3cold 不是 wakeup 被禁造成的。
+- `lspci`: 两个端点 PME(D0+,D3hot+,D3cold+)；pci_host_common_d3cold_possible 走 pme_capable=1 →
+  skip_pwrctrl_off=1（不断电）但 dw_pcie_stop_link+deinit（pci->suspended=true）→ 醒来 `1c00000 link up`
+  后端点仍报 D3cold 不可达（modem 侧原因未明，和 WiFi 的 M2 问题是两个独立故障）。
+
+**修复**：`patches/kernel-mhi-resume-m2.patch` —— `__mhi_pm_resume()` 对 `MHI_PM_M2` / `MHI_PM_M0`
+改走 `mhi_pm_m0_transition()`（状态机允许 M2→M0）而不是 M3_EXIT。重建 `mhi.ko`（md5
+`ce4949150fd7b63cc5b467ae682603ea`），部署 `/lib/modules/7.2.0/kernel/drivers/bus/mhi/host/mhi.ko.zst`，
+重启后 WiFi/CTNET 正常（08:15）。
+
+**仍在复现中**：重启后测试的几次系统挂起都只睡了 1–5 s 就醒（08:07:06→08:07:11、08:09:30→08:09:31、
+08:15:52→08:15:57），醒来正常（无 mhi 错误），日志里也**没有** `Resuming from ...`（补丁分支没被走到）。
+数据连着时 modem 每 10 s M3↔M0 活动、系统很快被唤醒。需要一次 ≥30 s 的睡眠才能验证 M2 路径。
+临时文件：`/usr/lib/systemd/system-sleep/00-wakeup-probe`、`/var/log/wakeup-probe.log`（验证后删）。
